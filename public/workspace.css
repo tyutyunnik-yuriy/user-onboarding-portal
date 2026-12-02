@@ -484,9 +484,49 @@ input[type="checkbox"], input[type="radio"] { min-height: 17px; width: 17px; hei
 }
 .request-account #requestLogout:hover { color: #bb4277; background: #fcecf3; border-color: #edc9d9; }
 .request-account #requestLogout svg { width: 15px; height: 15px; }
+
+/* Shared control rhythm and readable detail layouts. */
+.status-controls { align-items: center; padding-top: 12px; }
+input, select { line-height: 20px; }
+.status-controls select, .status-controls button { height: 44px; min-height: 44px; line-height: 20px; }
+.status-controls button, .toolbar button, .actions button,
+.dictionary-form-actions button, .request-confirmation-actions button { min-height: 44px; }
+.status-controls select { flex: 0 1 240px; max-width: 240px; }
+.status { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.status svg { width: 14px; height: 14px; flex: 0 0 14px; }
+.request-expanded .details, .employee-expanded .details { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.details > div { min-width: 0; overflow-wrap: anywhere; padding-bottom: 12px; }
+.request-offboarding .request-summary:hover { background: #fbedf2; }
+.request-onboarding .request-summary:hover { background: #edf6f0; }
+.request-permissions .request-summary:hover { background: #edf3fc; }
+.employee-dismissed .employee-summary:hover { background: #fbedf2; }
+.employee-active .employee-summary:hover { background: #edf6f0; }
+.employee-form .form-grid > label, .employee-form .form-grid > .form-field { margin-bottom: 0; }
+.employee-form .checkbox-field { align-self: end; margin: 0; min-height: 44px; }
+.employee-form > fieldset { margin-top: 22px; }
+[data-employee-systems] { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 8px 16px; }
+.employee-form fieldset label, .dictionary-form-relations fieldset label { font-weight: 400; min-height: 36px; }
+[data-employee-systems] label { align-items: flex-start; padding: 8px 0; line-height: 20px; }
+[data-employee-systems] input[type="checkbox"] { margin-top: 2px; }
+.request-confirmation-heading { grid-template-columns: 48px minmax(0, 1fr) 44px; align-items: start; gap: 14px; position: sticky; top: 0; z-index: 2; }
+.request-confirmation-heading > div { min-width: 0; overflow-wrap: anywhere; }
+.request-confirmation-close { width: 44px; height: 44px; min-height: 44px; display: grid; place-items: center; }
+.request-confirmation-close svg { width: 20px; height: 20px; }
+.request-confirmation-actions { flex-wrap: wrap; position: sticky; bottom: 0; z-index: 1; background: #fff; }
+.request-confirmation-actions button svg { width: 18px; height: 18px; flex: 0 0 18px; }
+input[type="date"]::-webkit-calendar-picker-indicator { width: 18px; height: 18px; padding: 0; margin: 0; cursor: pointer; }
+body:has(.system-nav-button.active) .portal-navigation a[href="/admin.html"] { background: transparent; box-shadow: none; color: #b9cec7; }
+@media (max-width: 1100px) {
+  .request-expanded .details, .employee-expanded .details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 760px) {
   #requestLoginForm { margin: 36px auto 0; padding: 22px 0 0; }
   #requestLoginForm h1 { font-size: 26px; }
+  .request-expanded .details, .employee-expanded .details { grid-template-columns: 1fr; }
+  .status-controls { align-items: stretch; }
+  .status-controls select { flex: 1 1 100%; max-width: none; }
+  .status-controls button { flex: 1 1 auto; }
+  .employee-form fieldset label, .dictionary-form-relations fieldset label { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

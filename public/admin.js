@@ -1293,7 +1293,7 @@ function renderDetails(item) {
       detail("Руководитель", item.manager),
       detail("Дата увольнения", item.terminationDate),
       detail("Отключение", item.disableTime),
-      detail("Передать данные", item.handoverTo),
+      ...(item.handoverTo ? [detail("Передать данные", item.handoverTo)] : []),
       detail("Текущие системы", item.currentSystems?.join(", ") || item.offboardingActions?.join(", ") || "—")
     ].join("");
   }
