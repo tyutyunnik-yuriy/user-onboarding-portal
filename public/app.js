@@ -175,7 +175,7 @@ function setSelectOptions(select, items) {
 
 function mergeManagersFromEmployees() {
   const employeeManagers = employees
-    .filter((employee) => employee.isDepartmentManager)
+    .filter((employee) => employee.isDepartmentManager && employee.status !== "dismissed")
     .map((employee) => ({
       id: `employee-manager-${employee.id}`,
       type: "managers",
@@ -303,7 +303,7 @@ function findManagerForDepartment(subdivision, department) {
   const normalizedDepartment = String(department || "").trim().toLowerCase();
   if (!normalizedSubdivision || !normalizedDepartment) return null;
   const employeeManagers = employees
-    .filter((employee) => employee.isDepartmentManager)
+    .filter((employee) => employee.isDepartmentManager && employee.status !== "dismissed")
     .map((employee) => ({
       id: `employee-manager-${employee.id}`,
       type: "managers",
@@ -513,8 +513,9 @@ function renderEmployeeSearchResults(kind) {
     ? matches
         .map(
           (employee) => `
-            <button class="employee-search-result ${employee.id === selectedId ? "active" : ""}" type="button" data-select-employee="${escapeHtml(employee.id)}" data-employee-search-kind="${escapeHtml(kind)}">
+            <button class="employee-search-result ${employee.id === selectedId ? "active" : ""}" type="button" ${employee.status === "dismissed" ? 'disabled' : ''} data-select-employee="${escapeHtml(employee.id)}" data-employee-search-kind="${escapeHtml(kind)}">
               <strong>${escapeHtml(employee.fullName)}</strong>
+              ${employee.status === "dismissed" ? '<span>Уволен · недоступен для этой заявки</span>' : ''}
               <span>${escapeHtml(employee.email || "без почты")} · ${escapeHtml(employee.department || "без отдела")} · ${escapeHtml(employee.subdivision || "без бизнес-юнита")}${employee.phone ? ` · ${escapeHtml(employee.phone)}` : ""}</span>
             </button>
           `
@@ -524,6 +525,7 @@ function renderEmployeeSearchResults(kind) {
 }
 
 function selectEmployeeForRequest(kind, employee) {
+  if (employee?.status === "dismissed") return;
   if (kind === "offboarding") {
     form.elements.employeeId.value = employee?.id || "";
     employeeSearchInputs.offboarding.value = employee ? employeeSearchLabel(employee) : "";

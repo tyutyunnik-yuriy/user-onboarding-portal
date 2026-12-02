@@ -1437,7 +1437,7 @@ async function handleApi(req, res, pathname) {
 
   if (req.method === "GET" && pathname === "/api/users") {
     if (!requireSignedIn(req, res)) return;
-    const users = await storage.listUsers();
+    const users = await storage.listUsers({ includeDismissed: true });
     sendJson(res, 200, { users: users.map(publicUser) });
     return;
   }
