@@ -9,6 +9,7 @@
     "test:integration": "node scripts/test-full-regression.js",
     "test:roles": "node scripts/test-portal-roles.js",
     "test:security": "node scripts/test-security.js",
+    "test:security-unit": "node scripts/test-security-unit.js",
     "test:workflows": "node scripts/test-request-workflows.js",
     "check": "node scripts/check-project.js",
     "db:schema": "node scripts/apply-postgres-schema.js",
