@@ -354,7 +354,12 @@ input[type="checkbox"], input[type="radio"] { min-height: 17px; width: 17px; hei
 .dependency-overview { padding: 0 0 20px; background: transparent; border: 0; }
 .dependency-overview > button { background: #fff; border: 1px solid var(--line); box-shadow: none; }
 .dependency-map li { background: transparent; border: 0; border-radius: 0; }
-.request-form-body { background: white; border-top: 4px solid #168464; }
+.request-form-body {
+  background-color: #f6f9f8;
+  background-image: linear-gradient(125deg, #e3f0e9 0%, #f9faf8 35%, #f5f8fb 66%, #e4edf7 100%);
+  background-attachment: fixed;
+  border-top: 4px solid #168464;
+}
 .request-form-body .request-page { width: min(960px, calc(100% - 64px)); margin: 0 auto; padding: 48px 0 64px; background: transparent; }
 .request-intro { grid-template-columns: minmax(0, 1fr) auto; }
 .request-intro h1 { font-size: 32px; }
