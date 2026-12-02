@@ -94,7 +94,7 @@ legend { font-size: 12px; font-weight: 600; }
 .horizontal-chart-track { background: #f0f3f0; height: 12px; border-radius: 3px; }
 .horizontal-chart-bar { border-radius: 3px; }
 .comparison-row { grid-template-columns: minmax(140px, 210px) minmax(180px, 1fr) 48px; padding: 18px 0; gap: 20px; }
-.comparison-row.organization-total { padding: 18px 14px; border: 0; background: #f5f8f5; }
+.comparison-row.organization-total { padding: 18px 0; border: 0; background: #f5f8f5; }
 .comparison-label { font-weight: 500; font-size: 13px; }
 .comparison-bar-line { grid-template-columns: 65px minmax(0, 1fr) 24px; font-size: 12px; }
 .balance { width: 48px; font-size: 13px; font-weight: 600; }
