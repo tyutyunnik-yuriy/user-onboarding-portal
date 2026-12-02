@@ -3,58 +3,74 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Кадровые IT-заявки</title>
-    <link rel="stylesheet" href="/styles.css?v=aligned-request-switch-20260907" />
+    <title>Сервис заявок</title>
+    <link rel="stylesheet" href="/styles.css?v=portal-users-20261024" />
+    <link rel="stylesheet" href="/workspace.css?v=20261202b" />
   </head>
-  <body>
-    <header class="topbar">
-      <a class="brand" href="/">Кадровые IT-заявки</a>
-      <nav>
-        <a href="/">Заявка</a>
-        <a href="/telegram.html">Telegram</a>
-      </nav>
-    </header>
-
-    <main class="page">
-      <section class="intro">
+  <body class="request-form-body">
+    <main class="page request-page">
+      <section class="intro request-intro">
         <div>
-          <p class="eyebrow">Telegram-first процесс</p>
-          <h1>Заявка на подключение, увольнение или изменение прав</h1>
+          <h1>Новая заявка</h1>
+          <p>Выберите тип заявки и заполните обязательные поля.</p>
         </div>
-        <p>Выберите тип заявки и заполните обязательные поля. В рабочей версии пользователь будет делать это через Telegram.</p>
+        <span class="request-intro-icon" aria-hidden="true"><i data-lucide="file-plus-2"></i></span>
       </section>
 
-      <form id="requestForm" class="panel">
+      <form id="requestForm" class="panel request-form-panel">
         <fieldset class="type-switch">
           <legend>Тип заявки *</legend>
-          <label><input type="radio" name="requestType" value="onboarding" checked /> Подключение нового пользователя</label>
-          <label><input type="radio" name="requestType" value="offboarding" /> Увольнение и отключение доступов</label>
-          <label><input type="radio" name="requestType" value="permissions" /> Изменение прав сотрудника</label>
+          <label class="request-type-card request-type-onboarding">
+            <input type="radio" name="requestType" value="onboarding" checked />
+            <span class="request-type-icon"><i data-lucide="user-round-plus" aria-hidden="true"></i></span>
+            <span class="request-type-copy"><strong>Подключение</strong><small>Новый пользователь</small></span>
+          </label>
+          <label class="request-type-card request-type-offboarding">
+            <input type="radio" name="requestType" value="offboarding" />
+            <span class="request-type-icon"><i data-lucide="user-round-minus" aria-hidden="true"></i></span>
+            <span class="request-type-copy"><strong>Увольнение</strong><small>Отключение доступов</small></span>
+          </label>
+          <label class="request-type-card request-type-permissions">
+            <input type="radio" name="requestType" value="permissions" />
+            <span class="request-type-icon"><i data-lucide="shield-check" aria-hidden="true"></i></span>
+            <span class="request-type-copy"><strong>Изменение прав</strong><small>Доступы сотрудника</small></span>
+          </label>
         </fieldset>
 
-        <section class="request-section" data-section="onboarding">
-          <h2>Подключение нового пользователя</h2>
-          <div class="form-grid">
-            <label>
-              <span>Фамилия *</span>
-              <input name="lastName" autocomplete="family-name" data-required-for="onboarding" required />
-            </label>
-            <label>
-              <span>Имя *</span>
-              <input name="firstName" autocomplete="given-name" data-required-for="onboarding" required />
-            </label>
-            <label>
-              <span>Отчество</span>
-              <input name="middleName" autocomplete="additional-name" />
-            </label>
-            <label>
-              <span>Рабочая почта *</span>
-              <input name="email" type="email" autocomplete="email" data-required-for="onboarding" required />
-            </label>
-            <label>
-              <span>Телефон *</span>
-              <input name="phone" autocomplete="tel" inputmode="tel" placeholder="+38 (0__) ___-__-__" data-phone-mask data-required-for="onboarding" required />
-            </label>
+        <section class="request-section request-section-onboarding" data-section="onboarding">
+          <div class="request-section-heading">
+            <span><i data-lucide="user-round-plus" aria-hidden="true"></i></span>
+            <div><p>Новый сотрудник</p><h2>Подключение пользователя</h2></div>
+          </div>
+          <fieldset class="onboarding-data-group identity-data-group">
+            <legend>Личные данные</legend>
+            <div class="identity-grid">
+              <label>
+                <span>Фамилия *</span>
+                <input name="lastName" autocomplete="family-name" data-required-for="onboarding" required />
+              </label>
+              <label>
+                <span>Имя *</span>
+                <input name="firstName" autocomplete="given-name" data-required-for="onboarding" required />
+              </label>
+              <label>
+                <span>Отчество</span>
+                <input name="middleName" autocomplete="additional-name" />
+              </label>
+              <label class="identity-email-field">
+                <span>Рабочая почта *</span>
+                <input name="email" type="email" autocomplete="email" data-required-for="onboarding" required />
+              </label>
+              <label>
+                <span>Телефон *</span>
+                <input name="phone" autocomplete="tel" inputmode="tel" placeholder="+38 (0__) ___-__-__" data-phone-mask data-required-for="onboarding" required />
+              </label>
+            </div>
+          </fieldset>
+
+          <fieldset class="onboarding-data-group work-data-group">
+            <legend>Рабочие данные</legend>
+            <div class="form-grid">
             <label>
               <span>Бизнес-юнит *</span>
               <select name="subdivision" data-dictionary="subdivisions" data-required-for="onboarding" required>
@@ -87,16 +103,21 @@
                 <option value="">Выберите</option>
               </select>
             </label>
-          </div>
+            </div>
+          </fieldset>
 
-          <fieldset>
+          <fieldset id="onboardingSystemsFieldset" class="systems-picker hidden">
             <legend>Необходимые системы *</legend>
+            <p class="meta systems-picker-hint">Доступный набор сформирован для выбранного бизнес-юнита и отдела.</p>
             <div data-checkbox-dictionary="systems" data-checkbox-name="systems" data-required-for="onboarding"></div>
           </fieldset>
         </section>
 
-        <section class="request-section hidden" data-section="offboarding">
-          <h2>Увольнение и отключение доступов</h2>
+        <section class="request-section request-section-offboarding hidden" data-section="offboarding">
+          <div class="request-section-heading">
+            <span><i data-lucide="user-round-minus" aria-hidden="true"></i></span>
+            <div><p>Завершение работы</p><h2>Увольнение и отключение доступов</h2></div>
+          </div>
           <div class="form-grid">
             <div class="form-field">
               <span>Сотрудник из базы *</span>
@@ -119,12 +140,6 @@
                 <option>По отдельному подтверждению HR</option>
               </select>
             </label>
-            <label>
-              <span>Кому передать данные *</span>
-              <select name="handoverTo" data-dictionary="managers" data-required-for="offboarding">
-                <option value="">Выберите получателя</option>
-              </select>
-            </label>
           </div>
 
           <fieldset>
@@ -133,8 +148,11 @@
           </fieldset>
         </section>
 
-        <section class="request-section hidden" data-section="permissions">
-          <h2>Изменение прав сотрудника</h2>
+        <section class="request-section request-section-permissions hidden" data-section="permissions">
+          <div class="request-section-heading">
+            <span><i data-lucide="shield-check" aria-hidden="true"></i></span>
+            <div><p>Корпоративные доступы</p><h2>Изменение прав сотрудника</h2></div>
+          </div>
           <div class="form-grid">
             <div class="form-field">
               <span>Сотрудник из базы *</span>
@@ -157,21 +175,40 @@
           </fieldset>
         </section>
 
-        <div class="form-grid">
-          <label>
-            <span>Комментарий</span>
-            <textarea name="comment" rows="4" placeholder="Детали, которые важно учесть"></textarea>
-          </label>
-        </div>
+        <fieldset class="request-comment-group">
+          <legend>Комментарий</legend>
+          <textarea name="comment" rows="4" aria-label="Комментарий" placeholder="Детали, которые важно учесть"></textarea>
+        </fieldset>
 
-        <div class="actions">
-          <button type="submit">Отправить заявку</button>
+        <div class="actions request-submit-actions">
+          <button type="submit"><i data-lucide="send" aria-hidden="true"></i>Отправить заявку</button>
           <p id="formMessage" role="status"></p>
         </div>
       </form>
     </main>
 
+    <dialog id="requestConfirmationDialog" class="request-confirmation-dialog" aria-labelledby="requestConfirmationTitle">
+      <div class="request-confirmation-heading">
+        <span data-confirmation-icon><i data-lucide="user-round-plus" aria-hidden="true"></i></span>
+        <div>
+          <p>Проверка данных</p>
+          <h2 id="requestConfirmationTitle">Подтвердите отправку</h2>
+        </div>
+        <button class="request-confirmation-close" type="button" data-confirmation-cancel aria-label="Закрыть">
+          <i data-lucide="x" aria-hidden="true"></i>
+        </button>
+      </div>
+      <p class="request-confirmation-hint">Проверьте сведения перед созданием заявки.</p>
+      <div id="requestConfirmationSummary" class="request-confirmation-summary"></div>
+      <p id="requestConfirmationMessage" class="request-confirmation-message" role="status"></p>
+      <div class="request-confirmation-actions">
+        <button type="button" data-confirmation-submit><i data-lucide="send" aria-hidden="true"></i>Подтвердить отправку</button>
+        <button class="secondary" type="button" data-confirmation-cancel>Отменить</button>
+      </div>
+    </dialog>
+
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
-    <script src="/app.js?v=aligned-employee-fields-20260907"></script>
+    <script src="/app.js?v=request-confirmation-20261024b"></script>
   </body>
 </html>

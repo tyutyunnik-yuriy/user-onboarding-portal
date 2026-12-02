@@ -1,11 +1,27 @@
 #!/usr/bin/env zsh
 set -euo pipefail
 
-PNPM="/Users/yuriy/.cache/codex-runtimes/codex-primary-runtime/dependencies/bin/pnpm"
+PNPM="${PNPM_BIN:-}"
 
-if [[ ! -x "$PNPM" ]]; then
-  echo "Не найден pnpm: $PNPM" >&2
-  exit 1
+if [[ -z "$PNPM" ]] && command -v pnpm >/dev/null 2>&1; then
+  PNPM="$(command -v pnpm)"
 fi
 
-"$PNPM" install
+CODEX_PNPM="${HOME}/.cache/codex-runtimes/codex-primary-runtime/dependencies/bin/pnpm"
+if [[ -z "$PNPM" && -x "$CODEX_PNPM" ]]; then
+  PNPM="$CODEX_PNPM"
+fi
+
+CODEX_FALLBACK_PNPM="${HOME}/.cache/codex-runtimes/codex-primary-runtime/dependencies/bin/fallback/pnpm"
+if [[ -z "$PNPM" && -x "$CODEX_FALLBACK_PNPM" ]]; then
+  PNPM="$CODEX_FALLBACK_PNPM"
+fi
+
+if [[ -n "$PNPM" ]]; then
+  "$PNPM" install
+elif command -v corepack >/dev/null 2>&1; then
+  corepack pnpm install
+else
+  echo "pnpm не найден. Установите pnpm или включите Corepack." >&2
+  exit 1
+fi

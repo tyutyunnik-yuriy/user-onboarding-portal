@@ -4,23 +4,41 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Портал администратора</title>
-    <link rel="stylesheet" href="/styles.css?v=dictionary-actions-20260907" />
+    <link rel="stylesheet" href="/styles.css?v=system-users-nav-20261024" />
+    <link rel="stylesheet" href="/workspace.css?v=20261202b" />
   </head>
   <body>
     <header class="topbar">
-      <a class="brand" href="/">Кадровые IT-заявки</a>
-      <nav>
-        <a href="/">Заявка</a>
-        <a href="/admin.html">Администратор</a>
-        <a href="/telegram.html">Telegram</a>
+      <a class="brand" href="/">
+        <span class="brand-mark"><i data-lucide="panels-top-left" aria-hidden="true"></i></span>
+        <span>Портал<br />администратора</span>
+      </a>
+      <nav class="portal-navigation">
+        <a href="/"><i data-lucide="file-plus-2" aria-hidden="true"></i>Заявка</a>
+        <a href="/admin.html"><i data-lucide="layout-dashboard" aria-hidden="true"></i>Администратор</a>
+        <a href="/telegram.html"><i data-lucide="send" aria-hidden="true"></i>Telegram</a>
+      </nav>
+      <nav class="system-navigation" aria-label="Системные разделы">
+        <span class="system-navigation-label">Система</span>
+        <button class="system-nav-button" type="button" data-tab="portal-users">
+          <i data-lucide="user-cog" aria-hidden="true"></i>
+          <span>Пользователи</span>
+        </button>
       </nav>
     </header>
 
     <main class="page">
       <section class="intro compact">
-        <div>
-          <p class="eyebrow">Портал администратора</p>
-          <h1>Заявки на подключение, увольнение и права</h1>
+        <div class="admin-intro-copy">
+          <h1>Портал администратора</h1>
+          <p>Заявки, сотрудники и корпоративные доступы в одном пространстве.</p>
+        </div>
+        <div class="admin-hero-graphic" aria-hidden="true">
+          <span class="hero-node node-users"><i data-lucide="users-round"></i></span>
+          <span class="hero-node node-shield"><i data-lucide="shield-check"></i></span>
+          <span class="hero-node node-database"><i data-lucide="database"></i></span>
+          <span class="hero-connector connector-one"></span>
+          <span class="hero-connector connector-two"></span>
         </div>
         <button id="logoutButton" class="secondary hidden" type="button">Выйти</button>
       </section>
@@ -40,12 +58,114 @@
 
       <section id="adminArea" class="hidden">
         <div class="tabs" role="tablist" aria-label="Разделы администратора">
-          <button class="tab active" type="button" data-tab="requests">Заявки</button>
-          <button class="tab" type="button" data-tab="employees">Сотрудники</button>
-          <button class="tab" type="button" data-tab="dictionaries">Справочники</button>
+          <button class="tab tab-overview active" type="button" data-tab="overview"><i data-lucide="chart-no-axes-combined" aria-hidden="true"></i><span>Обзор</span></button>
+          <button class="tab tab-requests" type="button" data-tab="requests"><i data-lucide="inbox" aria-hidden="true"></i><span>Заявки</span></button>
+          <button class="tab tab-dictionaries" type="button" data-tab="dictionaries"><i data-lucide="library" aria-hidden="true"></i><span>Справочники</span></button>
         </div>
 
-        <section id="requestsTab" data-tab-panel="requests">
+        <section id="overviewTab" class="dashboard" data-tab-panel="overview">
+          <div class="metric-grid" aria-label="Статистика заявок">
+            <button class="metric-card metric-total" type="button" data-dashboard-action="requests" data-dashboard-status="">
+              <span class="metric-icon"><i data-lucide="files" aria-hidden="true"></i></span>
+              <div><span>Всего заявок</span><strong id="metricTotal">0</strong><small>За весь период</small></div>
+            </button>
+            <button class="metric-card metric-new" type="button" data-dashboard-action="requests" data-dashboard-status="new">
+              <span class="metric-icon"><i data-lucide="bell-ring" aria-hidden="true"></i></span>
+              <div><span>Новые</span><strong id="metricNew">0</strong></div>
+            </button>
+            <button class="metric-card metric-progress" type="button" data-dashboard-action="requests" data-dashboard-status="in_progress">
+              <span class="metric-icon"><i data-lucide="loader-circle" aria-hidden="true"></i></span>
+              <div><span>В работе</span><strong id="metricProgress">0</strong></div>
+            </button>
+            <button class="metric-card metric-done" type="button" data-dashboard-action="requests" data-dashboard-status="done">
+              <span class="metric-icon"><i data-lucide="circle-check-big" aria-hidden="true"></i></span>
+              <div><span>Выполнено</span><strong id="metricDone">0</strong></div>
+            </button>
+            <button class="metric-card metric-rejected" type="button" data-dashboard-action="requests" data-dashboard-status="rejected">
+              <span class="metric-icon"><i data-lucide="circle-x" aria-hidden="true"></i></span>
+              <div><span>Отклонённые</span><strong id="metricRejected">0</strong></div>
+            </button>
+            <button class="metric-card metric-employees" type="button" data-dashboard-action="employees">
+              <span class="metric-icon"><i data-lucide="user-round-check" aria-hidden="true"></i></span>
+              <div><span>Сотрудников</span><strong id="metricEmployees">0</strong><small>Активных сейчас</small></div>
+            </button>
+          </div>
+
+          <section class="dashboard-chart panel" aria-labelledby="requestChartTitle">
+            <div class="chart-heading">
+              <div>
+                <p class="eyebrow">Динамика</p>
+                <h2 id="requestChartTitle">Динамика приёма и увольнения</h2>
+              </div>
+              <div class="chart-heading-actions">
+                <div class="all-time-indicator" aria-label="Принятые и уволенные сотрудники за весь период">
+                  <span class="all-time-title">За весь период</span>
+                  <span class="all-time-value hired"><i class="legend-swatch hired"></i>Принято <strong id="allTimeHired">0</strong></span>
+                  <span class="all-time-value dismissed"><i class="legend-swatch dismissed"></i>Уволено <strong id="allTimeDismissed">0</strong></span>
+                </div>
+                <div class="chart-periods" role="group" aria-label="Период графика">
+                  <button class="active" type="button" data-dashboard-period="day">День</button>
+                  <button type="button" data-dashboard-period="week">Неделя</button>
+                  <button type="button" data-dashboard-period="month">Месяц</button>
+                  <button type="button" data-dashboard-period="year">Год</button>
+                </div>
+              </div>
+            </div>
+            <div id="requestChart" class="request-chart" role="img" aria-label="График принятых и уволенных сотрудников"></div>
+          </section>
+
+          <section class="workforce-chart panel" aria-labelledby="workforceChartTitle">
+            <div class="chart-heading workforce-heading">
+              <div>
+                <p class="eyebrow">За весь период</p>
+                <h2 id="workforceChartTitle">Приём и увольнение по бизнес-юнитам</h2>
+              </div>
+              <div class="workforce-legend" aria-label="Обозначения графика">
+                <span><i class="legend-swatch hired"></i>Принято <strong id="hiredTotal">0</strong></span>
+                <span><i class="legend-swatch dismissed"></i>Уволено <strong id="dismissedTotal">0</strong></span>
+              </div>
+            </div>
+            <div id="workforceChart" class="comparison-chart" role="img" aria-label="Принятые и уволенные сотрудники по бизнес-юнитам"></div>
+          </section>
+        </section>
+
+        <section id="requestsTab" class="hidden" data-tab-panel="requests">
+          <div class="dictionary-subnav request-subnav">
+            <div class="dictionary-subnav-heading">
+              <span class="dictionary-subnav-icon"><i data-lucide="corner-down-right" aria-hidden="true"></i></span>
+              <div>
+                <span>Заявки</span>
+                <strong>Выберите подраздел</strong>
+              </div>
+            </div>
+            <div class="request-status-navigation" aria-label="Разделы заявок">
+              <button class="dictionary-filter request-status-filter active" type="button" data-request-status="">
+                <span class="dictionary-filter-icon"><i data-lucide="files" aria-hidden="true"></i></span>
+                <strong>Все заявки</strong>
+                <span class="dictionary-filter-count" data-request-status-count="all">0</span>
+              </button>
+              <button class="dictionary-filter request-status-filter" type="button" data-request-status="new">
+                <span class="dictionary-filter-icon"><i data-lucide="bell-ring" aria-hidden="true"></i></span>
+                <strong>Новые</strong>
+                <span class="dictionary-filter-count" data-request-status-count="new">0</span>
+              </button>
+              <button class="dictionary-filter request-status-filter" type="button" data-request-status="in_progress">
+                <span class="dictionary-filter-icon"><i data-lucide="clock-3" aria-hidden="true"></i></span>
+                <strong>В работе</strong>
+                <span class="dictionary-filter-count" data-request-status-count="in_progress">0</span>
+              </button>
+              <button class="dictionary-filter request-status-filter" type="button" data-request-status="rejected">
+                <span class="dictionary-filter-icon"><i data-lucide="circle-x" aria-hidden="true"></i></span>
+                <strong>Отклонённые</strong>
+                <span class="dictionary-filter-count" data-request-status-count="rejected">0</span>
+              </button>
+              <button class="dictionary-filter request-status-filter" type="button" data-request-status="done">
+                <span class="dictionary-filter-icon"><i data-lucide="circle-check-big" aria-hidden="true"></i></span>
+                <strong>Выполненные</strong>
+                <span class="dictionary-filter-count" data-request-status-count="done">0</span>
+              </button>
+            </div>
+          </div>
           <div class="toolbar">
             <input id="searchInput" placeholder="Поиск по имени, отделу, системе" />
             <select id="typeFilter">
@@ -66,8 +186,53 @@
           <div id="requestList" class="request-list"></div>
         </section>
 
+        <section id="portalUsersTab" class="hidden" data-tab-panel="portal-users">
+          <div class="portal-users-layout">
+            <form id="portalUserForm" class="panel portal-user-form">
+              <div class="section-heading-inline">
+                <span><i data-lucide="user-round-plus" aria-hidden="true"></i></span>
+                <div>
+                  <p class="eyebrow">Доступ к порталу</p>
+                  <h2>Новый пользователь</h2>
+                </div>
+              </div>
+              <label>
+                <span>Логин *</span>
+                <input name="username" autocomplete="off" minlength="3" maxlength="64" required />
+              </label>
+              <label>
+                <span>Пароль *</span>
+                <input name="password" type="password" autocomplete="new-password" minlength="10" required />
+              </label>
+              <label>
+                <span>Права *</span>
+                <select name="role" required>
+                  <option value="viewer">Только просмотр</option>
+                  <option value="admin">Администратор</option>
+                </select>
+              </label>
+              <div class="portal-role-description" data-role-description>
+                <i data-lucide="eye" aria-hidden="true"></i>
+                <span>Может просматривать заявки, сотрудников и справочники без права изменения.</span>
+              </div>
+              <button type="submit"><i data-lucide="user-round-plus" aria-hidden="true"></i>Создать пользователя</button>
+              <p id="portalUserMessage" role="status"></p>
+            </form>
+            <section class="panel portal-users-list-panel">
+              <div class="section-heading-inline">
+                <span><i data-lucide="users-round" aria-hidden="true"></i></span>
+                <div>
+                  <p class="eyebrow">Учётные записи</p>
+                  <h2>Пользователи портала</h2>
+                </div>
+              </div>
+              <div id="portalUsersList" class="portal-users-list"></div>
+            </section>
+          </div>
+        </section>
+
         <section id="employeesTab" class="hidden" data-tab-panel="employees">
-          <div id="employeeFormHome">
+          <div id="employeeFormHome" class="hidden">
             <form id="employeeForm" class="panel employee-form">
               <input name="id" type="hidden" />
               <div class="form-grid">
@@ -154,8 +319,15 @@
           </div>
 
           <div class="toolbar">
+            <button id="addEmployeeButton" class="toolbar-add-button" type="button"><i data-lucide="user-round-plus" aria-hidden="true"></i>Добавить сотрудника</button>
             <input id="employeeSearchInput" placeholder="Поиск по сотрудникам, отделу, почте" />
-            <select id="employeeStatusFilter">
+            <div class="employee-status-filters" aria-label="Фильтр сотрудников по статусу">
+              <button class="active" type="button" data-employee-status="" aria-pressed="true"><i data-lucide="users" aria-hidden="true"></i>Все</button>
+              <button type="button" data-employee-status="active" aria-pressed="false"><i data-lucide="circle-check" aria-hidden="true"></i>Активные</button>
+              <button type="button" data-employee-status="dismissed" aria-pressed="false"><i data-lucide="user-round-x" aria-hidden="true"></i>Отключённые</button>
+            </div>
+            <button id="collapseEmployeesButton" class="secondary employee-collapse-button" type="button"><i data-lucide="chevrons-up" aria-hidden="true"></i>Свернуть всё</button>
+            <select id="employeeStatusFilter" class="hidden" aria-hidden="true" tabindex="-1">
               <option value="">Все сотрудники</option>
               <option value="active">Активные</option>
               <option value="dismissed">Отключенные</option>
@@ -165,51 +337,81 @@
         </section>
 
         <section id="dictionariesTab" class="hidden" data-tab-panel="dictionaries">
-          <div id="dictionaryFormHome">
+          <div class="dictionary-subnav">
+            <div class="dictionary-subnav-heading">
+              <span class="dictionary-subnav-icon"><i data-lucide="corner-down-right" aria-hidden="true"></i></span>
+              <div>
+                <span>Справочники</span>
+                <strong>Выберите подраздел</strong>
+              </div>
+            </div>
+            <div id="dictionaryNavigation" class="dictionary-summary dictionary-navigation" aria-label="Разделы справочников"></div>
+          </div>
+
+          <section id="dependencyPanel" class="panel dependency-panel hidden" aria-labelledby="dependencyMapTitle">
+            <div class="dictionary-heading">
+              <div>
+                <p class="eyebrow">Карта связей</p>
+                <h2 id="dependencyMapTitle">Зависимости справочников</h2>
+                <p class="meta">Раскройте бизнес-юнит, затем отдел, чтобы увидеть связанные элементы.</p>
+              </div>
+              <button id="collapseDependenciesButton" class="secondary dependency-collapse-button" type="button">
+                <i data-lucide="chevrons-up" aria-hidden="true"></i>
+                Свернуть всё
+              </button>
+            </div>
+            <div id="dictionaryDependencyMap" class="dependency-map"></div>
+          </section>
+
+          <div id="dictionaryFormHome" class="hidden">
             <form id="dictionaryForm" class="panel employee-form">
               <input name="id" type="hidden" />
-              <div class="form-grid">
-                <label>
-                  <span>Справочник *</span>
-                  <select name="type" required>
-                    <option value="departments">Отделы</option>
-                    <option value="positions">Должности</option>
-                    <option value="subdivisions">Бизнес-юниты</option>
-                    <option value="managers">Руководители</option>
-                    <option value="accessLevels">Уровни доступа</option>
-                    <option value="systems">Системы</option>
-                  </select>
-                </label>
-                <label>
-                  <span id="dictionaryValueLabel">Значение *</span>
-                  <input name="value" required />
-                </label>
-                <label class="position-extra hidden">
-                  <span>Отдел для должности *</span>
-                  <select name="department">
-                    <option value="">Выберите отдел</option>
-                  </select>
-                </label>
-                <fieldset class="department-extra hidden">
-                  <legend>Бизнес-юниты для отдела *</legend>
-                  <div data-department-business-units></div>
-                </fieldset>
-                <fieldset class="system-extra hidden">
-                  <legend>Бизнес-юниты для системы *</legend>
-                  <div data-system-subdivisions></div>
-                </fieldset>
-                <label>
-                  <span>Статус</span>
-                  <select name="status">
-                    <option value="active">Активен</option>
-                    <option value="archived">Скрыт</option>
-                  </select>
-                </label>
-              </div>
-              <div class="actions">
-                <button id="dictionarySubmitButton" type="submit">Добавить значение</button>
-                <button id="dictionaryCancelButton" class="secondary hidden" type="button">Отменить</button>
-                <p id="dictionaryMessage" role="status"></p>
+              <div class="dictionary-form-layout">
+                <div class="dictionary-form-main">
+                  <label class="hidden" aria-hidden="true">
+                    <span>Справочник *</span>
+                    <select name="type" required>
+                      <option value="departments">Отделы</option>
+                      <option value="positions">Должности</option>
+                      <option value="subdivisions">Бизнес-юниты</option>
+                      <option value="managers">Руководители</option>
+                      <option value="accessLevels">Уровни доступа</option>
+                      <option value="systems">Системы</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span id="dictionaryValueLabel">Значение *</span>
+                    <input name="value" required />
+                  </label>
+                  <label>
+                    <span>Статус</span>
+                    <select name="status">
+                      <option value="active">Активен</option>
+                      <option value="archived">Скрыт</option>
+                    </select>
+                  </label>
+                  <div class="actions dictionary-form-actions">
+                    <button id="dictionarySubmitButton" type="submit">Добавить значение</button>
+                    <button id="dictionaryCancelButton" class="secondary hidden" type="button">Отменить</button>
+                    <p id="dictionaryMessage" role="status"></p>
+                  </div>
+                </div>
+                <div class="dictionary-form-relations">
+                  <label class="position-extra hidden">
+                    <span>Отдел для должности *</span>
+                    <select name="department">
+                      <option value="">Выберите отдел</option>
+                    </select>
+                  </label>
+                  <fieldset class="department-extra hidden">
+                    <legend>Бизнес-юниты для отдела *</legend>
+                    <div data-department-business-units></div>
+                  </fieldset>
+                  <fieldset class="system-extra hidden">
+                    <legend>Бизнес-юниты для системы *</legend>
+                    <div data-system-subdivisions></div>
+                  </fieldset>
+                </div>
               </div>
             </form>
           </div>
@@ -219,6 +421,9 @@
       </section>
     </main>
 
-    <script src="/admin.js?v=dictionary-actions-20260907"></script>
+    <div id="requestToastRegion" class="toast-region" aria-live="polite" aria-atomic="false"></div>
+
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+    <script src="/admin.js?v=system-users-nav-20261024"></script>
   </body>
 </html>

@@ -1,7 +1,11 @@
 #!/usr/bin/env zsh
 set -euo pipefail
 
-NODE="/Users/yuriy/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node"
+NODE="${NODE_BIN:-$(command -v node 2>/dev/null || true)}"
+CODEX_NODE="${HOME}/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node"
+if [[ -z "$NODE" && -x "$CODEX_NODE" ]]; then
+  NODE="$CODEX_NODE"
+fi
 
 if [[ -z "${DATABASE_URL:-}" ]]; then
   export DATABASE_URL="postgres://hr_app:hr_app_password@localhost:5432/hr_requests"
@@ -11,8 +15,8 @@ if [[ -z "${PORT:-}" ]]; then
   export PORT="3002"
 fi
 
-if [[ ! -x "$NODE" ]]; then
-  echo "Не найден Node.js: $NODE" >&2
+if [[ -z "$NODE" || ! -x "$NODE" ]]; then
+  echo "Node.js не найден. Установите Node.js 20+ или задайте NODE_BIN." >&2
   exit 1
 fi
 

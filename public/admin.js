@@ -12,6 +12,20 @@ const typeLabels = {
   permissions: "Изменение прав"
 };
 
+const requestTypeIcons = {
+  onboarding: "user-round-plus",
+  offboarding: "user-round-minus",
+  permissions: "shield-check"
+};
+
+const statusIcons = {
+  new: "bell-ring",
+  in_progress: "clock-3",
+  approved: "badge-check",
+  rejected: "circle-x",
+  done: "circle-check-big"
+};
+
 const departmentManagerPosition = "Руководитель отдела";
 
 const loginForm = document.querySelector("#loginForm");
@@ -22,6 +36,17 @@ const requestList = document.querySelector("#requestList");
 const searchInput = document.querySelector("#searchInput");
 const typeFilter = document.querySelector("#typeFilter");
 const statusFilter = document.querySelector("#statusFilter");
+const requestStatusButtons = [...document.querySelectorAll("[data-request-status]")];
+const requestStatusCounts = [...document.querySelectorAll("[data-request-status-count]")];
+const portalUserForm = document.querySelector("#portalUserForm");
+const portalUserMessage = document.querySelector("#portalUserMessage");
+const portalUsersList = document.querySelector("#portalUsersList");
+const portalRoleDescription = document.querySelector("[data-role-description]");
+const requestToastRegion = document.querySelector("#requestToastRegion");
+const requestChart = document.querySelector("#requestChart");
+const workforceChart = document.querySelector("#workforceChart");
+const dashboardPeriodButtons = [...document.querySelectorAll("[data-dashboard-period]")];
+const dashboardMetricButtons = [...document.querySelectorAll("[data-dashboard-action]")];
 const tabButtons = [...document.querySelectorAll("[data-tab]")];
 const tabPanels = [...document.querySelectorAll("[data-tab-panel]")];
 const employeeForm = document.querySelector("#employeeForm");
@@ -31,7 +56,10 @@ const employeeMessage = document.querySelector("#employeeMessage");
 const employeeList = document.querySelector("#employeeList");
 const employeeSearchInput = document.querySelector("#employeeSearchInput");
 const employeeStatusFilter = document.querySelector("#employeeStatusFilter");
+const employeeStatusButtons = [...document.querySelectorAll("[data-employee-status]")];
+const collapseEmployeesButton = document.querySelector("#collapseEmployeesButton");
 const employeeFormHome = document.querySelector("#employeeFormHome");
+const addEmployeeButton = document.querySelector("#addEmployeeButton");
 const employeeDictionarySelects = [...document.querySelectorAll("[data-employee-dictionary]")];
 const employeeSystemsGroup = document.querySelector("[data-employee-systems]");
 const employeeManagerLabel = document.querySelector("#employeeManagerLabel");
@@ -41,6 +69,13 @@ const dictionarySubmitButton = document.querySelector("#dictionarySubmitButton")
 const dictionaryCancelButton = document.querySelector("#dictionaryCancelButton");
 const dictionaryMessage = document.querySelector("#dictionaryMessage");
 const dictionaryList = document.querySelector("#dictionaryList");
+const dictionaryNavigation = document.querySelector("#dictionaryNavigation");
+const dependencyPanel = document.querySelector("#dependencyPanel");
+const dictionariesTab = document.querySelector("#dictionariesTab");
+const employeesTab = document.querySelector("#employeesTab");
+const dictionarySubnav = dictionaryNavigation.closest(".dictionary-subnav");
+const dictionaryDependencyMap = document.querySelector("#dictionaryDependencyMap");
+const collapseDependenciesButton = document.querySelector("#collapseDependenciesButton");
 const dictionaryFormHome = document.querySelector("#dictionaryFormHome");
 const dictionaryValueLabel = document.querySelector("#dictionaryValueLabel");
 const positionExtraFields = [...document.querySelectorAll(".position-extra")];
@@ -51,14 +86,23 @@ const departmentBusinessUnitsGroup = document.querySelector("[data-department-bu
 const managerBusinessUnitsGroup = document.querySelector("[data-manager-business-units]");
 const managerBusinessUnitsFields = [...document.querySelectorAll(".manager-business-units")];
 
+dictionarySubnav.after(employeesTab);
+
 let requests = [];
 let employees = [];
+let portalUsers = [];
+let currentPortalUser = null;
 let dictionaries = { departments: [], positions: [], subdivisions: [], managers: [], accessLevels: [], systems: [] };
 let requestPage = 1;
 let expandedRequestId = "";
 const requestsPerPage = 10;
 let employeePage = 1;
 let expandedEmployeeId = "";
+let dashboardPeriod = "day";
+const requestStatusDrafts = new Map();
+let requestPollingTimer = null;
+let requestsInitialized = false;
+let knownRequestIds = new Set();
 const employeesPerPage = 10;
 let dictionaryTypes = {
   departments: "Отделы",
@@ -68,6 +112,39 @@ let dictionaryTypes = {
   accessLevels: "Уровни доступа",
   systems: "Системы"
 };
+const dictionaryIcons = {
+  departments: "network",
+  positions: "briefcase-business",
+  subdivisions: "building-2",
+  managers: "user-round-cog",
+  accessLevels: "key-round",
+  systems: "monitor-cog"
+};
+const dictionaryAddLabels = {
+  departments: "Добавить отдел",
+  positions: "Добавить должность",
+  subdivisions: "Добавить бизнес-юнит",
+  managers: "Добавить руководителя",
+  accessLevels: "Добавить уровень доступа",
+  systems: "Добавить систему"
+};
+const dictionarySaveLabels = {
+  departments: "Сохранить отдел",
+  positions: "Сохранить должность",
+  subdivisions: "Сохранить бизнес-юнит",
+  managers: "Сохранить руководителя",
+  accessLevels: "Сохранить уровень доступа",
+  systems: "Сохранить систему"
+};
+const dictionaryValueLabels = {
+  departments: "Название отдела *",
+  positions: "Название должности *",
+  subdivisions: "Название бизнес-юнита *",
+  managers: "Руководитель",
+  accessLevels: "Название уровня доступа *",
+  systems: "Название системы *"
+};
+let dictionaryView = "directory";
 
 function formatPhone(value) {
   let digits = String(value || "").replace(/\D/g, "");
@@ -139,22 +216,312 @@ async function api(path, options = {}) {
 
 async function checkAuth() {
   const result = await api("/api/me");
-  if (result.authenticated) showAdmin();
+  if (result.authenticated) showAdmin(result.user);
 }
 
-async function showAdmin() {
+async function showAdmin(user) {
+  currentPortalUser = user;
+  document.body.classList.toggle("viewer-mode", user?.role === "viewer");
+  setActiveTab("overview");
   loginForm.classList.add("hidden");
   adminArea.classList.remove("hidden");
   logoutButton.classList.remove("hidden");
   await loadDictionaries();
   await loadRequests();
   await loadEmployees();
+  if (user?.role === "admin") await loadPortalUsers();
+  startRequestPolling();
 }
 
-async function loadRequests() {
+async function loadPortalUsers() {
+  const result = await api("/api/admin/portal-users");
+  portalUsers = result.users || [];
+  renderPortalUsers();
+}
+
+function renderPortalUsers() {
+  portalUsersList.innerHTML = portalUsers.length
+    ? portalUsers
+        .map(
+          (user) => `
+            <article class="portal-user-row">
+              <span class="portal-user-icon"><i data-lucide="${user.role === "admin" ? "shield-check" : "eye"}" aria-hidden="true"></i></span>
+              <div><strong>${escapeHtml(user.username)}</strong><span>${user.role === "admin" ? "Администратор" : "Только просмотр"}</span></div>
+              <span class="portal-user-role role-${user.role}">${user.role === "admin" ? "Полный доступ" : "Просмотр"}</span>
+              ${user.source === "environment" ? '<small>Системная учётная запись</small>' : ""}
+            </article>
+          `
+        )
+        .join("")
+    : '<p class="meta">Дополнительных пользователей пока нет</p>';
+  window.lucide?.createIcons();
+}
+
+function syncPortalRoleDescription() {
+  const admin = portalUserForm.elements.role.value === "admin";
+  portalRoleDescription.innerHTML = admin
+    ? '<i data-lucide="shield-check" aria-hidden="true"></i><span>Полный доступ, включая изменение данных и создание пользователей портала.</span>'
+    : '<i data-lucide="eye" aria-hidden="true"></i><span>Может просматривать заявки, сотрудников и справочники без права изменения.</span>';
+  window.lucide?.createIcons();
+}
+
+function requestTitle(item) {
+  return item.fullName || item.employeeName || item.employeeEmail || "Без имени";
+}
+
+function showRequestToast(newRequests) {
+  const toast = document.createElement("div");
+  toast.className = "request-toast";
+  const message =
+    newRequests.length === 1
+      ? `Новая заявка: ${typeLabels[newRequests[0].requestType] || "Заявка"} — ${requestTitle(newRequests[0])}`
+      : `Добавлено новых заявок: ${newRequests.length}`;
+  toast.innerHTML = `
+    <span class="toast-icon"><i data-lucide="bell-ring" aria-hidden="true"></i></span>
+    <div><strong>Список обновлён</strong><span>${escapeHtml(message)}</span></div>
+    <button type="button" aria-label="Закрыть уведомление"><i data-lucide="x" aria-hidden="true"></i></button>
+  `;
+  const close = () => toast.remove();
+  toast.querySelector("button").addEventListener("click", close);
+  requestToastRegion.append(toast);
+  window.lucide?.createIcons();
+  window.setTimeout(close, 6000);
+}
+
+function showStatusToast(title, message, tone = "success") {
+  const toast = document.createElement("div");
+  toast.className = `request-toast ${tone}`;
+  toast.innerHTML = `
+    <span class="toast-icon"><i data-lucide="${tone === "error" ? "circle-alert" : "circle-check-big"}" aria-hidden="true"></i></span>
+    <div><strong>${escapeHtml(title)}</strong><span>${escapeHtml(message)}</span></div>
+    <button type="button" aria-label="Закрыть уведомление"><i data-lucide="x" aria-hidden="true"></i></button>
+  `;
+  const close = () => toast.remove();
+  toast.querySelector("button").addEventListener("click", close);
+  requestToastRegion.append(toast);
+  window.lucide?.createIcons();
+  window.setTimeout(close, 6000);
+}
+
+function startRequestPolling() {
+  if (requestPollingTimer) window.clearInterval(requestPollingTimer);
+  requestPollingTimer = window.setInterval(() => {
+    loadRequests({ notifyNew: true }).catch(() => {});
+  }, 5000);
+}
+
+function stopRequestPolling() {
+  if (requestPollingTimer) window.clearInterval(requestPollingTimer);
+  requestPollingTimer = null;
+}
+
+async function loadRequests({ notifyNew = false } = {}) {
   const result = await api("/api/requests");
+  const newRequests = requestsInitialized ? result.requests.filter((item) => !knownRequestIds.has(item.id)) : [];
   requests = result.requests;
-  renderRequests();
+  knownRequestIds = new Set(requests.map((item) => item.id));
+  requestsInitialized = true;
+  syncRequestStatusNavigation();
+  renderDashboard();
+  // Do not replace the controls while an administrator is choosing a status.
+  // The fresh data is already stored and will be rendered after save or cancel.
+  if (!notifyNew || (!expandedRequestId && requestStatusDrafts.size === 0)) renderRequests();
+  if (notifyNew && newRequests.length) showRequestToast(newRequests);
+}
+
+function syncRequestStatusNavigation() {
+  const selectedStatus = statusFilter.value;
+  requestStatusButtons.forEach((button) => {
+    const active = button.dataset.requestStatus === selectedStatus;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+  requestStatusCounts.forEach((counter) => {
+    const status = counter.dataset.requestStatusCount;
+    counter.textContent = status === "all" ? requests.length : requests.filter((item) => item.status === status).length;
+  });
+}
+
+function startOfDay(date) {
+  const result = new Date(date);
+  result.setHours(0, 0, 0, 0);
+  return result;
+}
+
+function chartBuckets(period) {
+  const now = new Date();
+  if (period === "year") {
+    return Array.from({ length: 12 }, (_, index) => ({
+      start: new Date(now.getFullYear(), index, 1),
+      end: new Date(now.getFullYear(), index + 1, 1),
+      label: new Date(now.getFullYear(), index, 1).toLocaleDateString("ru-RU", { month: "short" })
+    }));
+  }
+
+  if (period === "week") {
+    const first = startOfDay(now);
+    first.setDate(first.getDate() - 6);
+    return Array.from({ length: 7 }, (_, index) => {
+      const start = new Date(first);
+      start.setDate(first.getDate() + index);
+      const end = new Date(start);
+      end.setDate(start.getDate() + 1);
+      return { start, end, label: start.toLocaleDateString("ru-RU", { weekday: "short" }) };
+    });
+  }
+
+  if (period === "month") {
+    const first = startOfDay(now);
+    first.setDate(first.getDate() - 29);
+    return Array.from({ length: 6 }, (_, index) => {
+      const start = new Date(first);
+      start.setDate(first.getDate() + index * 5);
+      const end = new Date(start);
+      end.setDate(start.getDate() + 5);
+      const last = new Date(end);
+      last.setDate(last.getDate() - 1);
+      return {
+        start,
+        end,
+        label: `${start.toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" })}-${last.toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" })}`
+      };
+    });
+  }
+
+  const first = startOfDay(now);
+  return Array.from({ length: 6 }, (_, index) => {
+    const start = new Date(first);
+    start.setHours(index * 4);
+    const end = new Date(start);
+    end.setHours(start.getHours() + 4);
+    return { start, end, label: `${String(index * 4).padStart(2, "0")}:00` };
+  });
+}
+
+function renderDashboard() {
+  document.querySelector("#metricTotal").textContent = requests.length;
+  document.querySelector("#allTimeHired").textContent = requests.filter(
+    (item) => item.requestType === "onboarding" && item.status === "done"
+  ).length;
+  document.querySelector("#allTimeDismissed").textContent = requests.filter(
+    (item) => item.requestType === "offboarding" && item.status === "done"
+  ).length;
+  document.querySelector("#metricNew").textContent = requests.filter((item) => item.status === "new").length;
+  document.querySelector("#metricProgress").textContent = requests.filter((item) => item.status === "in_progress").length;
+  document.querySelector("#metricDone").textContent = requests.filter((item) => item.status === "done").length;
+  document.querySelector("#metricRejected").textContent = requests.filter((item) => item.status === "rejected").length;
+  document.querySelector("#metricEmployees").textContent = employees.filter((employee) => employee.status !== "dismissed").length;
+
+  const buckets = chartBuckets(dashboardPeriod).map((bucket) => {
+    const completed = requests.filter((item) => {
+      const createdAt = new Date(item.createdAt);
+      return item.status === "done" && !Number.isNaN(createdAt.getTime()) && createdAt >= bucket.start && createdAt < bucket.end;
+    });
+    return {
+      ...bucket,
+      hired: completed.filter((item) => item.requestType === "onboarding").length,
+      dismissed: completed.filter((item) => item.requestType === "offboarding").length
+    };
+  });
+  const maximum = Math.max(1, ...buckets.flatMap((bucket) => [bucket.hired, bucket.dismissed]));
+  requestChart.style.gridTemplateColumns = `repeat(${buckets.length}, minmax(0, 1fr))`;
+  requestChart.innerHTML = buckets
+    .map(
+      (bucket) => `
+        <div class="chart-column" aria-label="${escapeHtml(bucket.label)}: принято ${bucket.hired}, уволено ${bucket.dismissed}">
+          <span class="chart-values"><b class="hired">${bucket.hired}</b><b class="dismissed">${bucket.dismissed}</b></span>
+          <span class="chart-bar-track grouped">
+            <span class="chart-bar hired" style="height: ${bucket.hired ? Math.max(4, (bucket.hired / maximum) * 100) : 0}%"></span>
+            <span class="chart-bar dismissed" style="height: ${bucket.dismissed ? Math.max(4, (bucket.dismissed / maximum) * 100) : 0}%"></span>
+          </span>
+          <span class="chart-label">${escapeHtml(bucket.label)}</span>
+        </div>
+      `
+    )
+    .join("");
+  const hiredInPeriod = buckets.reduce((sum, bucket) => sum + bucket.hired, 0);
+  const dismissedInPeriod = buckets.reduce((sum, bucket) => sum + bucket.dismissed, 0);
+  requestChart.setAttribute("aria-label", `За выбранный период принято: ${hiredInPeriod}. Уволено: ${dismissedInPeriod}`);
+  renderWorkforceCharts();
+}
+
+function completedByBusinessUnit(requestType) {
+  const totals = new Map();
+  requests
+    .filter((item) => item.requestType === requestType && item.status === "done")
+    .forEach((item) => {
+      const businessUnit = String(item.subdivision || item.department || "Не указан").trim() || "Не указан";
+      totals.set(businessUnit, (totals.get(businessUnit) || 0) + 1);
+    });
+  return [...totals.entries()]
+    .map(([label, count]) => ({ label, count }))
+    .sort((left, right) => right.count - left.count || left.label.localeCompare(right.label, "ru"));
+}
+
+function renderWorkforceCharts() {
+  const hired = completedByBusinessUnit("onboarding");
+  const dismissed = completedByBusinessUnit("offboarding");
+  const hiredTotal = hired.reduce((sum, item) => sum + item.count, 0);
+  const dismissedTotal = dismissed.reduce((sum, item) => sum + item.count, 0);
+  document.querySelector("#hiredTotal").textContent = hiredTotal;
+  document.querySelector("#dismissedTotal").textContent = dismissedTotal;
+
+  const hiredMap = new Map(hired.map((item) => [item.label, item.count]));
+  const dismissedMap = new Map(dismissed.map((item) => [item.label, item.count]));
+  const businessUnits = [...new Set([...hiredMap.keys(), ...dismissedMap.keys()])].sort((left, right) => left.localeCompare(right, "ru"));
+  if (businessUnits.length === 0) {
+    workforceChart.innerHTML = '<p class="chart-empty">Выполненных кадровых заявок пока нет</p>';
+    return;
+  }
+
+  const maximum = Math.max(1, ...hiredMap.values(), ...dismissedMap.values());
+  const organizationMaximum = Math.max(hiredTotal, dismissedTotal, maximum, 1);
+  const organizationBalance = hiredTotal - dismissedTotal;
+  const organizationRow = `
+    <div class="comparison-row organization-total">
+      <strong class="comparison-label">Вся организация</strong>
+      <div class="comparison-bars">
+        <div class="comparison-bar-line">
+          <span class="comparison-kind">Принято</span>
+          <span class="horizontal-chart-track"><span class="horizontal-chart-bar hired" style="width: ${hiredTotal ? Math.max(4, (hiredTotal / organizationMaximum) * 100) : 0}%"></span></span>
+          <strong>${hiredTotal}</strong>
+        </div>
+        <div class="comparison-bar-line">
+          <span class="comparison-kind">Уволено</span>
+          <span class="horizontal-chart-track"><span class="horizontal-chart-bar dismissed" style="width: ${dismissedTotal ? Math.max(4, (dismissedTotal / organizationMaximum) * 100) : 0}%"></span></span>
+          <strong>${dismissedTotal}</strong>
+        </div>
+      </div>
+      <span class="balance ${organizationBalance > 0 ? "positive" : organizationBalance < 0 ? "negative" : "neutral"}">${organizationBalance > 0 ? "+" : ""}${organizationBalance}</span>
+    </div>
+  `;
+  const businessUnitRows = businessUnits
+    .map((businessUnit) => {
+      const hiredCount = hiredMap.get(businessUnit) || 0;
+      const dismissedCount = dismissedMap.get(businessUnit) || 0;
+      const balance = hiredCount - dismissedCount;
+      return `
+        <div class="comparison-row">
+          <strong class="comparison-label" title="${escapeHtml(businessUnit)}">${escapeHtml(businessUnit)}</strong>
+          <div class="comparison-bars">
+            <div class="comparison-bar-line">
+              <span class="comparison-kind">Принято</span>
+              <span class="horizontal-chart-track"><span class="horizontal-chart-bar hired" style="width: ${hiredCount ? Math.max(4, (hiredCount / maximum) * 100) : 0}%"></span></span>
+              <strong>${hiredCount}</strong>
+            </div>
+            <div class="comparison-bar-line">
+              <span class="comparison-kind">Уволено</span>
+              <span class="horizontal-chart-track"><span class="horizontal-chart-bar dismissed" style="width: ${dismissedCount ? Math.max(4, (dismissedCount / maximum) * 100) : 0}%"></span></span>
+              <strong>${dismissedCount}</strong>
+            </div>
+          </div>
+          <span class="balance ${balance > 0 ? "positive" : balance < 0 ? "negative" : "neutral"}">${balance > 0 ? "+" : ""}${balance}</span>
+        </div>
+      `;
+    })
+    .join("");
+  workforceChart.innerHTML = organizationRow + businessUnitRows;
+  workforceChart.setAttribute("aria-label", `Принято сотрудников: ${hiredTotal}. Уволено сотрудников: ${dismissedTotal}`);
 }
 
 function renderRequests() {
@@ -192,12 +559,15 @@ function renderRequests() {
     </div>
     ${renderRequestPagination(filtered.length, totalPages)}
   `;
+  window.lucide?.createIcons();
 }
 
 async function loadEmployees() {
   const result = await api("/api/admin/users");
   employees = result.users;
+  renderDashboard();
   renderEmployees();
+  renderDictionaryDependencyMap();
 }
 
 async function loadDictionaries() {
@@ -205,6 +575,7 @@ async function loadDictionaries() {
   dictionaries = result.dictionaries;
   dictionaryTypes = result.types || dictionaryTypes;
   renderDictionaries();
+  renderDictionaryDependencyMap();
   fillEmployeeDictionarySelects();
   fillSubdivisionSelect();
   fillDictionaryDepartmentSelect();
@@ -408,6 +779,11 @@ function renderEmployees() {
   moveEmployeeFormHome();
   const query = employeeSearchInput.value;
   const status = employeeStatusFilter.value;
+  employeeStatusButtons.forEach((button) => {
+    const active = button.dataset.employeeStatus === status;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
   const filtered = employees.filter((employee) => {
     const text = [
       employee.fullName,
@@ -439,11 +815,58 @@ function renderEmployees() {
   const pageItems = filtered.slice(start, start + employeesPerPage);
 
   employeeList.innerHTML = `
-    <div class="employee-compact-list">
-      ${pageItems.map(renderEmployeeCard).join("")}
-    </div>
+    ${renderEmployeeHierarchy(pageItems)}
     ${renderEmployeePagination(filtered.length, totalPages)}
   `;
+  window.lucide?.createIcons();
+}
+
+function renderEmployeeHierarchy(items) {
+  const businessUnits = new Map();
+  items.forEach((employee) => {
+    const businessUnit = employee.subdivision || "Без бизнес-юнита";
+    const department = employee.department || "Без отдела";
+    if (!businessUnits.has(businessUnit)) businessUnits.set(businessUnit, new Map());
+    const departments = businessUnits.get(businessUnit);
+    if (!departments.has(department)) departments.set(department, []);
+    departments.get(department).push(employee);
+  });
+
+  return `<div class="employee-hierarchy">
+    ${[...businessUnits.entries()]
+      .map(
+        ([businessUnit, departments]) => `
+          <details class="employee-business-unit" open>
+            <summary class="employee-business-unit-heading">
+              <span class="hierarchy-icon"><i data-lucide="building-2" aria-hidden="true"></i></span>
+              <div><span>Бизнес-юнит</span><strong>${escapeHtml(businessUnit)}</strong></div>
+              <span class="hierarchy-count">${[...departments.values()].flat().length}</span>
+              <i class="hierarchy-chevron" data-lucide="chevron-down" aria-hidden="true"></i>
+            </summary>
+            <div class="employee-departments">
+              ${[...departments.entries()]
+                .map(
+                  ([department, employeesInDepartment]) => `
+                    <details class="employee-department" open>
+                      <summary class="employee-department-heading">
+                        <i data-lucide="network" aria-hidden="true"></i>
+                        <strong>${escapeHtml(department)}</strong>
+                        <span>${employeesInDepartment.length}</span>
+                        <i class="hierarchy-chevron" data-lucide="chevron-down" aria-hidden="true"></i>
+                      </summary>
+                      <div class="employee-compact-list">
+                        ${employeesInDepartment.map(renderEmployeeCard).join("")}
+                      </div>
+                    </details>
+                  `
+                )
+                .join("")}
+            </div>
+          </details>
+        `
+      )
+      .join("")}
+  </div>`;
 }
 
 function moveEmployeeFormHome() {
@@ -464,16 +887,21 @@ function moveEmployeeFormToCard(card) {
 
 function renderEmployeeCard(employee) {
   const statusLabel = employee.status === "dismissed" ? "Отключен" : "Активен";
+  const statusIcon = employee.status === "dismissed" ? "user-round-x" : "circle-check";
   const expanded = expandedEmployeeId === employee.id;
   return `
-    <article class="request-card employee-card compact ${expanded ? "expanded" : ""}">
+    <article class="request-card employee-card compact employee-${employee.status} ${expanded ? "expanded" : ""}">
       <button class="employee-summary" type="button" data-toggle-employee-details="${employee.id}" aria-expanded="${expanded}">
         <div>
-          <strong>${escapeHtml(employee.fullName)}</strong>
+          <p class="employee-state"><i data-lucide="${employee.status === "dismissed" ? "user-round-minus" : "user-round-check"}" aria-hidden="true"></i>${statusLabel}</p>
+          <span class="employee-name-line">
+            <strong>${escapeHtml(employee.fullName)}</strong>
+            ${employee.isDepartmentManager ? '<span class="manager-badge"><i data-lucide="crown" aria-hidden="true"></i>Руководитель</span>' : ""}
+          </span>
           <span class="meta">${escapeHtml(employee.position)} · ${escapeHtml(employee.department)} · ${escapeHtml(employee.subdivision || "—")}</span>
         </div>
         <span class="employee-summary-meta">${escapeHtml(employee.email)}</span>
-        <span class="status ${employee.status === "dismissed" ? "rejected" : "approved"}">${statusLabel}</span>
+        <span class="status ${employee.status === "dismissed" ? "rejected" : "approved"}"><i data-lucide="${statusIcon}" aria-hidden="true"></i>${statusLabel}</span>
       </button>
       ${
         expanded
@@ -536,20 +964,37 @@ function renderDictionaries() {
       ? '<p class="meta">В этом справочнике пока пусто</p>'
       : items.map((item) => renderDictionaryItem(item)).join("");
 
+  dictionaryNavigation.innerHTML = `
+    <button class="dictionary-filter" type="button" data-employee-directory>
+      <span class="dictionary-filter-icon"><i data-lucide="users" aria-hidden="true"></i></span>
+      <strong>Сотрудники</strong>
+      <span class="dictionary-filter-count">${employees.length}</span>
+    </button>
+    ${Object.entries(dictionaryTypes)
+      .map(([type, label]) => {
+        const total = dictionaries[type]?.length || 0;
+        return `
+          <button class="dictionary-filter ${dictionaryView === "directory" && type === selectedType ? "active" : ""}" type="button" data-dictionary-type="${type}">
+            <span class="dictionary-filter-icon"><i data-lucide="${dictionaryIcons[type]}" aria-hidden="true"></i></span>
+            <strong>${escapeHtml(label)}</strong>
+            <span class="dictionary-filter-count">${total}</span>
+          </button>
+        `;
+      })
+      .join("")}
+    <button class="dictionary-filter dependency-filter ${dictionaryView === "dependencies" ? "active" : ""}" type="button" data-dictionary-dependencies>
+      <span class="dictionary-filter-icon"><i data-lucide="workflow" aria-hidden="true"></i></span>
+      <strong>Зависимости</strong>
+      <span class="dictionary-filter-count"><i data-lucide="arrow-right" aria-hidden="true"></i></span>
+    </button>
+  `;
+
+  const showingDependencies = dictionaryView === "dependencies";
+  dependencyPanel.classList.toggle("hidden", !showingDependencies);
+  if (showingDependencies) dictionaryFormHome.classList.add("hidden");
+  dictionaryList.classList.toggle("hidden", showingDependencies);
+
   dictionaryList.innerHTML = `
-    <div class="dictionary-summary">
-      ${Object.entries(dictionaryTypes)
-        .map(([type, label]) => {
-          const total = dictionaries[type]?.length || 0;
-          return `
-            <button class="dictionary-filter ${type === selectedType ? "active" : ""}" type="button" data-dictionary-type="${type}">
-              <strong>${escapeHtml(label)}</strong>
-              <span>${total}</span>
-            </button>
-          `;
-        })
-        .join("")}
-    </div>
     <section class="panel dictionary-column">
       <div class="dictionary-heading">
         <div>
@@ -560,23 +1005,115 @@ function renderDictionaries() {
               : `Активных: ${activeCount} · скрытых: ${archivedCount}. Для редактирования нажмите на строку.`
           }</p>
         </div>
+        <button class="dictionary-add-button" type="button" data-add-dictionary="${selectedType}">
+          <i data-lucide="circle-plus" aria-hidden="true"></i>${escapeHtml(dictionaryAddLabels[selectedType])}
+        </button>
       </div>
       <div class="dictionary-items compact">${rows}</div>
     </section>
   `;
+  window.lucide?.createIcons();
+}
+
+function dependencyList(items, emptyText) {
+  return items.length
+    ? `<ul>${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`
+    : `<p class="dependency-empty">${escapeHtml(emptyText)}</p>`;
+}
+
+function renderDictionaryDependencyMap() {
+  if (!dictionaryDependencyMap) return;
+  const businessUnits = (dictionaries.subdivisions || []).filter((item) => item.status !== "archived");
+  const activeDepartments = (dictionaries.departments || []).filter((item) => item.status !== "archived");
+  const activePositions = (dictionaries.positions || []).filter((item) => item.status !== "archived");
+  const activeSystems = (dictionaries.systems || []).filter((item) => item.status !== "archived");
+  const activeManagers = employees.filter((employee) => employee.status !== "dismissed" && employee.isDepartmentManager);
+
+  const overview = `
+    <div class="dependency-overview" aria-label="Схема зависимостей справочников">
+      <button type="button" data-open-dictionary="subdivisions" aria-label="Открыть справочник Бизнес-юниты"><i data-lucide="building-2" aria-hidden="true"></i><strong>${businessUnits.length}</strong> бизнес-юнитов<i class="dependency-open-icon" data-lucide="arrow-up-right" aria-hidden="true"></i></button>
+      <i data-lucide="arrow-right" aria-hidden="true"></i>
+      <button type="button" data-open-dictionary="departments" aria-label="Открыть справочник Отделы"><i data-lucide="network" aria-hidden="true"></i><strong>${activeDepartments.length}</strong> отделов<i class="dependency-open-icon" data-lucide="arrow-up-right" aria-hidden="true"></i></button>
+      <i data-lucide="arrow-right" aria-hidden="true"></i>
+      <button type="button" data-open-dictionary="positions" aria-label="Открыть справочник Должности"><i data-lucide="briefcase-business" aria-hidden="true"></i><strong>${activePositions.length}</strong> должностей<i class="dependency-open-icon" data-lucide="arrow-up-right" aria-hidden="true"></i></button>
+      <button class="dependency-branch" type="button" data-open-dictionary="managers" aria-label="Открыть справочник Руководители"><i data-lucide="user-round-cog" aria-hidden="true"></i><strong>${activeManagers.length}</strong> руководителей<i class="dependency-open-icon" data-lucide="arrow-up-right" aria-hidden="true"></i></button>
+      <button class="dependency-branch" type="button" data-open-dictionary="systems" aria-label="Открыть справочник Системы"><i data-lucide="monitor-cog" aria-hidden="true"></i><strong>${activeSystems.length}</strong> систем<i class="dependency-open-icon" data-lucide="arrow-up-right" aria-hidden="true"></i></button>
+    </div>
+  `;
+
+  if (businessUnits.length === 0) {
+    dictionaryDependencyMap.innerHTML = `${overview}<p class="dependency-empty">Добавьте бизнес-юниты, чтобы построить карту связей.</p>`;
+    window.lucide?.createIcons();
+    return;
+  }
+
+  const units = businessUnits
+    .map((businessUnit) => {
+      const departments = departmentsForSubdivision(businessUnit.value);
+      const systems = systemsForSubdivision(businessUnit.value).map((item) => item.value);
+      const managers = activeManagers.filter((manager) => {
+        const managed = manager.managedSubdivisions || [];
+        return managed.includes(businessUnit.value) || manager.subdivision === businessUnit.value;
+      });
+      const departmentRows = departments
+        .map((department) => {
+          const positions = activePositions
+            .filter((position) => String(position.metadata?.department || "") === department.value)
+            .map((position) => position.value);
+          const departmentManagers = managers
+            .filter((manager) => manager.department === department.value)
+            .map((manager) => manager.fullName);
+          return `
+            <details class="dependency-department">
+              <summary>
+                <span><i data-lucide="network" aria-hidden="true"></i>${escapeHtml(department.value)}</span>
+                <small>${positions.length} должн. · ${departmentManagers.length} рук.</small>
+              </summary>
+              <div class="dependency-department-details">
+                <div><strong>Должности</strong>${dependencyList(positions, "Должности не назначены")}</div>
+                <div><strong>Руководители</strong>${dependencyList(departmentManagers, "Руководитель не назначен")}</div>
+              </div>
+            </details>
+          `;
+        })
+        .join("");
+
+      return `
+        <details class="dependency-unit">
+          <summary>
+            <span><i data-lucide="building-2" aria-hidden="true"></i><strong>${escapeHtml(businessUnit.value)}</strong></span>
+            <span class="dependency-counts">${departments.length} отделов · ${systems.length} систем · ${managers.length} руководителей</span>
+          </summary>
+          <div class="dependency-unit-details">
+            <div class="dependency-departments">
+              <h3>Отделы</h3>
+              ${departmentRows || '<p class="dependency-empty">Отделы не привязаны</p>'}
+            </div>
+            <div class="dependency-systems">
+              <h3>Системы бизнес-юнита</h3>
+              ${dependencyList(systems, "Системы не назначены")}
+            </div>
+          </div>
+        </details>
+      `;
+    })
+    .join("");
+
+  dictionaryDependencyMap.innerHTML = overview + `<div class="dependency-units">${units}</div>`;
+  window.lucide?.createIcons();
 }
 
 function renderDictionaryItem(item) {
   if (item.type === "managers") {
     return `
-      <div class="dictionary-item compact-row readonly">
+      <div class="dictionary-item compact-row readonly dictionary-active">
         <div>
           <strong>${escapeHtml(item.value)}</strong>
           <span class="meta">${escapeHtml(item.metadata?.phone || "телефон не указан")} · ${escapeHtml(
             metadataSubdivisions(item.metadata).join(", ") || item.metadata?.subdivision || "бизнес-юнит не указан"
           )} · Telegram: ${escapeHtml(item.metadata?.telegramChatId || "не указан")}</span>
         </div>
-        <span class="status approved">Из сотрудника</span>
+        <span class="status approved"><i data-lucide="user-round-check" aria-hidden="true"></i>Из сотрудника</span>
       </div>
     `;
   }
@@ -592,19 +1129,18 @@ function renderDictionaryItem(item) {
     item.type === "systems"
       ? `<span class="meta">Бизнес-юниты: ${escapeHtml(metadataSubdivisions(item.metadata).join(", ") || "для всех")}</span>`
       : "";
-  const actionLabel = item.status === "archived" ? "Восстановить" : "Скрыть";
+  const statusIcon = item.status === "archived" ? "eye-off" : "circle-check";
   return `
-    <article class="dictionary-item compact-row ${item.status === "archived" ? "archived" : ""}" data-dictionary-row="${item.id}">
+    <article class="dictionary-item compact-row dictionary-${item.status === "archived" ? "archived" : "active"} ${item.status === "archived" ? "archived" : ""}" data-dictionary-row="${item.id}">
       <div>
         <strong>${escapeHtml(item.value)}</strong>
         ${departmentMeta}
         ${positionMeta}
         ${systemMeta}
       </div>
-      <span class="status ${item.status === "archived" ? "rejected" : "approved"}">${statusLabel}</span>
+      <span class="status ${item.status === "archived" ? "rejected" : "approved"}"><i data-lucide="${statusIcon}" aria-hidden="true"></i>${statusLabel}</span>
       <div class="dictionary-actions">
         <button class="secondary" type="button" data-edit-dictionary="${item.id}">Редактировать</button>
-        <button class="secondary" type="button" data-toggle-dictionary="${item.id}">${actionLabel}</button>
       </div>
     </article>
   `;
@@ -619,17 +1155,18 @@ function renderCard(item) {
       ? `${item.email} · ${item.department} · ${createdAt}`
       : `${item.employeeEmail} · ${item.department} · ${createdAt}`;
   const expanded = expandedRequestId === item.id;
+  const selectedStatus = requestStatusDrafts.get(item.id) || item.status;
 
   return `
-    <article class="request-card request-compact ${expanded ? "expanded" : ""}">
+    <article class="request-card request-compact request-${requestType} ${expanded ? "expanded" : ""}">
       <button class="request-summary" type="button" data-toggle-request-details="${item.id}" aria-expanded="${expanded}">
         <div>
-          <p class="request-type">${typeLabels[requestType]}</p>
+          <p class="request-type"><i data-lucide="${requestTypeIcons[requestType]}" aria-hidden="true"></i>${typeLabels[requestType]}</p>
           <strong>${escapeHtml(title || "Без имени")}</strong>
           <span class="meta">${escapeHtml(subtitle)}</span>
         </div>
         <span class="request-summary-meta">${escapeHtml(item.id.slice(0, 8))}</span>
-        <span class="status ${item.status}">${statusLabels[item.status]}</span>
+        <span class="status ${item.status}"><i data-lucide="${statusIcons[item.status]}" aria-hidden="true"></i>${statusLabels[item.status]}</span>
       </button>
       ${
         expanded
@@ -643,7 +1180,7 @@ function renderCard(item) {
               <div class="status-controls">
                 <select data-status-for="${item.id}">
                   ${Object.entries(statusLabels)
-                    .map(([value, label]) => `<option value="${value}" ${value === item.status ? "selected" : ""}>${label}</option>`)
+                    .map(([value, label]) => `<option value="${value}" ${value === selectedStatus ? "selected" : ""}>${label}</option>`)
                     .join("")}
                 </select>
                 <button type="button" data-save-status="${item.id}">Сохранить статус</button>
@@ -724,8 +1261,33 @@ function escapeHtml(value) {
 }
 
 function setActiveTab(name) {
-  tabButtons.forEach((button) => button.classList.toggle("active", button.dataset.tab === name));
-  tabPanels.forEach((panel) => panel.classList.toggle("hidden", panel.dataset.tabPanel !== name));
+  const primaryTab = name === "employees" ? "dictionaries" : name;
+  tabButtons.forEach((button) => button.classList.toggle("active", button.dataset.tab === primaryTab));
+  tabPanels.forEach((panel) => {
+    if (panel === dictionariesTab) {
+      panel.classList.toggle("hidden", !["dictionaries", "employees"].includes(name));
+    } else if (panel === employeesTab) {
+      panel.classList.toggle("hidden", name !== "employees");
+    } else {
+      panel.classList.toggle("hidden", panel.dataset.tabPanel !== name);
+    }
+  });
+
+  const showingEmployees = name === "employees";
+  if (showingEmployees) {
+    dictionaryNavigation.querySelectorAll(".dictionary-filter").forEach((button) => {
+      button.classList.toggle("active", button.matches("[data-employee-directory]"));
+    });
+  } else {
+    dictionaryNavigation.querySelector("[data-employee-directory]")?.classList.remove("active");
+  }
+  if (showingEmployees) {
+    dependencyPanel.classList.add("hidden");
+    dictionaryFormHome.classList.add("hidden");
+    dictionaryList.classList.add("hidden");
+  } else if (name === "dictionaries") {
+    renderDictionaries();
+  }
 }
 
 function resetEmployeeForm() {
@@ -738,6 +1300,7 @@ function resetEmployeeForm() {
   employeeSubmitButton.textContent = "Добавить сотрудника";
   employeeCancelButton.classList.add("hidden");
   employeeMessage.textContent = "";
+  employeeFormHome.classList.add("hidden");
 }
 
 function fillEmployeeForm(employee) {
@@ -761,6 +1324,7 @@ function fillEmployeeForm(employee) {
   employeeSubmitButton.textContent = "Сохранить сотрудника";
   employeeCancelButton.classList.remove("hidden");
   employeeMessage.textContent = "";
+  employeeFormHome.classList.remove("hidden");
 }
 
 function syncManagerBusinessUnits() {
@@ -812,9 +1376,9 @@ function resetDictionaryForm(options = {}) {
   fillBusinessUnitCheckboxes(departmentBusinessUnitsGroup);
   fillSystemSubdivisionCheckboxes();
   syncDictionaryForm();
-  dictionarySubmitButton.textContent = "Добавить значение";
   dictionaryCancelButton.classList.add("hidden");
   dictionaryMessage.textContent = "";
+  dictionaryFormHome.classList.add("hidden");
 }
 
 function allDictionaryItems() {
@@ -830,9 +1394,9 @@ function fillDictionaryForm(item) {
   fillSystemSubdivisionCheckboxes(metadataSubdivisions(item.metadata));
   dictionaryForm.elements.status.value = item.status;
   syncDictionaryForm({ render: false });
-  dictionarySubmitButton.textContent = "Сохранить значение";
   dictionaryCancelButton.classList.remove("hidden");
   dictionaryMessage.textContent = "";
+  dictionaryFormHome.classList.remove("hidden");
   renderDictionaries();
   moveDictionaryFormToItem(document.querySelector(`[data-dictionary-row="${item.id}"]`));
 }
@@ -843,7 +1407,7 @@ function syncDictionaryForm(options = {}) {
   const isPosition = dictionaryForm.elements.type.value === "positions";
   const isSystem = dictionaryForm.elements.type.value === "systems";
   const isDepartment = dictionaryForm.elements.type.value === "departments";
-  dictionaryValueLabel.textContent = isManager ? "Редактируется в сотрудниках" : "Значение *";
+  dictionaryValueLabel.textContent = isManager ? "Редактируется в сотрудниках" : dictionaryValueLabels[dictionaryForm.elements.type.value];
   positionExtraFields.forEach((field) => field.classList.toggle("hidden", !isPosition));
   systemExtraFields.forEach((field) => field.classList.toggle("hidden", !isSystem));
   departmentExtraFields.forEach((field) => field.classList.toggle("hidden", !isDepartment));
@@ -859,7 +1423,11 @@ function syncDictionaryForm(options = {}) {
   });
   dictionaryForm.elements.status.disabled = isManager;
   dictionarySubmitButton.disabled = isManager;
-  dictionarySubmitButton.textContent = isManager ? "Недоступно здесь" : dictionaryForm.elements.id.value ? "Сохранить значение" : "Добавить значение";
+  dictionarySubmitButton.textContent = isManager
+    ? "Недоступно здесь"
+    : dictionaryForm.elements.id.value
+      ? dictionarySaveLabels[dictionaryForm.elements.type.value]
+      : dictionaryAddLabels[dictionaryForm.elements.type.value];
   if (isManager) {
     dictionaryForm.elements.value.value = "";
     dictionaryForm.elements.id.value = "";
@@ -890,9 +1458,9 @@ loginForm.addEventListener("submit", async (event) => {
   const payload = Object.fromEntries(new FormData(loginForm).entries());
 
   try {
-    await api("/api/login", { method: "POST", body: JSON.stringify(payload) });
+    const result = await api("/api/login", { method: "POST", body: JSON.stringify(payload) });
     loginMessage.textContent = "";
-    await showAdmin();
+    await showAdmin(result.user);
   } catch (error) {
     loginMessage.textContent = error.message;
   }
@@ -900,10 +1468,32 @@ loginForm.addEventListener("submit", async (event) => {
 
 logoutButton.addEventListener("click", async () => {
   await api("/api/logout", { method: "POST", body: "{}" });
+  stopRequestPolling();
+  requestsInitialized = false;
+  knownRequestIds = new Set();
   loginForm.classList.remove("hidden");
   adminArea.classList.add("hidden");
   logoutButton.classList.add("hidden");
+  currentPortalUser = null;
+  document.body.classList.remove("viewer-mode");
 });
+
+portalUserForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  portalUserMessage.textContent = "Создаём пользователя...";
+  const payload = Object.fromEntries(new FormData(portalUserForm).entries());
+  try {
+    await api("/api/admin/portal-users", { method: "POST", body: JSON.stringify(payload) });
+    portalUserForm.reset();
+    syncPortalRoleDescription();
+    await loadPortalUsers();
+    portalUserMessage.textContent = "Пользователь создан";
+  } catch (error) {
+    portalUserMessage.textContent = error.message;
+  }
+});
+
+portalUserForm.elements.role.addEventListener("change", syncPortalRoleDescription);
 
 requestList.addEventListener("click", async (event) => {
   const pageButton = event.target.closest("[data-request-page]");
@@ -917,6 +1507,7 @@ requestList.addEventListener("click", async (event) => {
   const summaryButton = event.target.closest("[data-toggle-request-details]");
   if (summaryButton) {
     const id = summaryButton.dataset.toggleRequestDetails;
+    if (expandedRequestId === id) requestStatusDrafts.delete(id);
     expandedRequestId = expandedRequestId === id ? "" : id;
     renderRequests();
     return;
@@ -929,17 +1520,23 @@ requestList.addEventListener("click", async (event) => {
   try {
     const result = await api(`/api/requests/${id}/status`, {
       method: "PATCH",
-      body: JSON.stringify({ status: select.value })
+      body: JSON.stringify({ status: select.value, force: true })
     });
+    requestStatusDrafts.delete(id);
     await loadRequests();
     await loadEmployees();
-    if (result.effects?.length) {
-      employeeMessage.textContent = result.effects.join(". ");
-    }
+    const effects = result.effects?.length ? ` ${result.effects.join(". ")}` : "";
+    showStatusToast("Статус сохранён", `Заявка переведена в статус «${statusLabels[select.value]}».${effects}`);
   } catch (error) {
-    employeeMessage.textContent = error.message;
+    showStatusToast("Не удалось сохранить статус", error.message, "error");
     await loadRequests();
   }
+});
+
+requestList.addEventListener("change", (event) => {
+  const select = event.target.closest("[data-status-for]");
+  if (!select) return;
+  requestStatusDrafts.set(select.dataset.statusFor, select.value);
 });
 
 employeeForm.addEventListener("submit", async (event) => {
@@ -963,6 +1560,12 @@ employeeForm.addEventListener("submit", async (event) => {
 });
 
 employeeCancelButton.addEventListener("click", resetEmployeeForm);
+addEmployeeButton.addEventListener("click", () => {
+  resetEmployeeForm();
+  employeeCancelButton.classList.remove("hidden");
+  employeeFormHome.classList.remove("hidden");
+  employeeForm.scrollIntoView({ behavior: "smooth", block: "start" });
+});
 employeeForm.elements.isDepartmentManager.addEventListener("change", syncEmployeeManagerField);
 employeeForm.elements.department.addEventListener("change", () => {
   fillEmployeePositionSelect("");
@@ -1060,10 +1663,48 @@ dictionaryForm.elements.type.addEventListener("change", () => {
   resetDictionaryForm({ type: dictionaryForm.elements.type.value });
 });
 
-dictionaryList.addEventListener("click", async (event) => {
+dictionaryNavigation.addEventListener("click", (event) => {
+  const employeeButton = event.target.closest("[data-employee-directory]");
+  if (employeeButton) {
+    setActiveTab("employees");
+    return;
+  }
+
+  const dependencyButton = event.target.closest("[data-dictionary-dependencies]");
+  if (dependencyButton) {
+    setActiveTab("dictionaries");
+    dictionaryView = "dependencies";
+    renderDictionaries();
+    return;
+  }
+
   const typeButton = event.target.closest("[data-dictionary-type]");
   if (typeButton) {
+    setActiveTab("dictionaries");
+    dictionaryView = "directory";
     resetDictionaryForm({ type: typeButton.dataset.dictionaryType });
+  }
+});
+
+dictionaryList.addEventListener("click", (event) => {
+
+  const addButton = event.target.closest("[data-add-dictionary]");
+  if (addButton) {
+    const type = addButton.dataset.addDictionary;
+    if (type === "managers") {
+      setActiveTab("employees");
+      resetEmployeeForm();
+      employeeForm.elements.isDepartmentManager.checked = true;
+      syncEmployeeManagerField();
+      employeeCancelButton.classList.remove("hidden");
+      employeeFormHome.classList.remove("hidden");
+      employeeForm.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    resetDictionaryForm({ type });
+    dictionaryCancelButton.classList.remove("hidden");
+    dictionaryFormHome.classList.remove("hidden");
+    dictionaryForm.scrollIntoView({ behavior: "smooth", block: "start" });
     return;
   }
 
@@ -1074,37 +1715,38 @@ dictionaryList.addEventListener("click", async (event) => {
     return;
   }
 
-  const toggleButton = event.target.closest("[data-toggle-dictionary]");
-  if (toggleButton) {
-    const item = allDictionaryItems().find((entry) => entry.id === toggleButton.dataset.toggleDictionary);
-    if (!item) return;
-    const selectedType = dictionaryForm.elements.type.value;
-    const nextStatus = item.status === "archived" ? "active" : "archived";
-    dictionaryMessage.textContent = nextStatus === "active" ? "Восстанавливаем значение..." : "Скрываем значение...";
-    try {
-      await api(`/api/admin/dictionaries/${item.id}`, {
-        method: "PATCH",
-        body: JSON.stringify({ ...item, status: nextStatus })
-      });
-      await loadDictionaries();
-      dictionaryForm.elements.type.value = selectedType;
-      renderDictionaries();
-      dictionaryMessage.textContent = nextStatus === "active" ? "Значение восстановлено" : "Значение скрыто";
-    } catch (error) {
-      dictionaryMessage.textContent = error.message;
-    }
-  }
+});
+
+collapseDependenciesButton.addEventListener("click", () => {
+  dictionaryDependencyMap.querySelectorAll("details[open]").forEach((details) => {
+    details.open = false;
+  });
+});
+
+dependencyPanel.addEventListener("click", (event) => {
+  const directoryButton = event.target.closest("[data-open-dictionary]");
+  if (!directoryButton) return;
+  dictionaryView = "directory";
+  resetDictionaryForm({ type: directoryButton.dataset.openDictionary });
 });
 
 function resetRequestList() {
+  requestStatusDrafts.clear();
   requestPage = 1;
   expandedRequestId = "";
+  syncRequestStatusNavigation();
   renderRequests();
 }
 
 searchInput.addEventListener("input", resetRequestList);
 typeFilter.addEventListener("change", resetRequestList);
 statusFilter.addEventListener("change", resetRequestList);
+requestStatusButtons.forEach((button) =>
+  button.addEventListener("click", () => {
+    statusFilter.value = button.dataset.requestStatus;
+    resetRequestList();
+  })
+);
 employeeSearchInput.addEventListener("input", () => {
   employeePage = 1;
   expandedEmployeeId = "";
@@ -1115,7 +1757,60 @@ employeeStatusFilter.addEventListener("change", () => {
   expandedEmployeeId = "";
   renderEmployees();
 });
-tabButtons.forEach((button) => button.addEventListener("click", () => setActiveTab(button.dataset.tab)));
+employeeStatusButtons.forEach((button) =>
+  button.addEventListener("click", () => {
+    employeeStatusFilter.value = button.dataset.employeeStatus;
+    employeePage = 1;
+    expandedEmployeeId = "";
+    renderEmployees();
+  })
+);
+collapseEmployeesButton.addEventListener("click", () => {
+  employeeList.querySelectorAll(".employee-business-unit[open], .employee-department[open]").forEach((group) => {
+    group.open = false;
+  });
+});
+tabButtons.forEach((button) =>
+  button.addEventListener("click", () => {
+    if (button.dataset.tab === "requests") {
+      searchInput.value = "";
+      typeFilter.value = "";
+      statusFilter.value = "";
+      resetRequestList();
+    }
+    if (button.dataset.tab === "portal-users" && currentPortalUser?.role === "admin") {
+      loadPortalUsers().catch((error) => (portalUserMessage.textContent = error.message));
+    }
+    setActiveTab(button.dataset.tab);
+  })
+);
+dashboardPeriodButtons.forEach((button) =>
+  button.addEventListener("click", () => {
+    dashboardPeriod = button.dataset.dashboardPeriod;
+    dashboardPeriodButtons.forEach((item) => item.classList.toggle("active", item === button));
+    renderDashboard();
+  })
+);
+dashboardMetricButtons.forEach((button) =>
+  button.addEventListener("click", () => {
+    if (button.dataset.dashboardAction === "employees") {
+      employeeStatusFilter.value = "active";
+      employeePage = 1;
+      expandedEmployeeId = "";
+      renderEmployees();
+      setActiveTab("employees");
+      return;
+    }
+
+    searchInput.value = "";
+    typeFilter.value = "";
+    statusFilter.value = button.dataset.dashboardStatus || "";
+    resetRequestList();
+    setActiveTab("requests");
+  })
+);
 setupPhoneMasks();
+syncPortalRoleDescription();
+window.lucide?.createIcons();
 syncDictionaryForm();
 checkAuth().catch(() => {});

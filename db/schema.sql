@@ -49,6 +49,17 @@ create table if not exists dictionary_items (
   unique (type, value)
 );
 
+create table if not exists portal_users (
+  id text primary key,
+  username text not null,
+  password_hash text not null,
+  password_salt text not null,
+  role text not null check (role in ('admin', 'viewer', 'requester')),
+  status text not null default 'active' check (status in ('active', 'disabled')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 alter table dictionary_items add column if not exists metadata jsonb not null default '{}'::jsonb;
 alter table dictionary_items drop constraint if exists dictionary_items_type_value_key;
 alter table dictionary_items drop constraint if exists dictionary_items_type_check;
@@ -62,6 +73,37 @@ alter table employees add column if not exists is_department_manager boolean not
 alter table employees add column if not exists managed_subdivisions jsonb not null default '[]'::jsonb;
 alter table employees add column if not exists subdivision text not null default '';
 alter table employees add column if not exists telegram_chat_id text not null default '';
+alter table employees add column if not exists telegram_user_id text not null default '';
+alter table portal_users add column if not exists telegram_user_id text not null default '';
+alter table portal_users drop constraint if exists portal_users_role_check;
+alter table portal_users add constraint portal_users_role_check check (role in ('admin', 'viewer', 'requester'));
+
+create unique index if not exists portal_users_telegram_user_id_unique_idx
+on portal_users (telegram_user_id) where btrim(telegram_user_id) <> '';
+create unique index if not exists employees_telegram_user_id_unique_idx
+on employees (telegram_user_id) where btrim(telegram_user_id) <> '';
+
+create table if not exists audit_logs (
+  id bigserial primary key,
+  actor text not null,
+  action text not null,
+  entity text not null,
+  created_at timestamptz not null default now(),
+  details jsonb not null default '{}'::jsonb
+);
+create index if not exists audit_logs_created_at_idx on audit_logs (created_at desc, id desc);
+
+-- Defense in depth: runtime grants also deny destructive audit operations.
+create or replace function reject_audit_log_mutation() returns trigger
+language plpgsql as $$
+begin
+  raise exception 'audit_logs is append-only';
+end;
+$$;
+drop trigger if exists audit_logs_append_only on audit_logs;
+create trigger audit_logs_append_only before update or delete or truncate on audit_logs
+for each statement execute function reject_audit_log_mutation();
+revoke update, delete, truncate on audit_logs from public;
 
 create index if not exists requests_created_at_idx on requests (created_at desc);
 create index if not exists requests_status_idx on requests (status);
@@ -71,6 +113,7 @@ create index if not exists employees_status_idx on employees (status);
 create index if not exists employees_department_idx on employees (department);
 create index if not exists employees_subdivision_idx on employees (subdivision);
 create index if not exists dictionary_items_type_idx on dictionary_items (type);
+create unique index if not exists portal_users_username_lower_unique_idx on portal_users (lower(username));
 drop index if exists employees_phone_digits_unique_idx;
 create index if not exists employees_phone_digits_idx
 on employees ((regexp_replace(phone, '\D', '', 'g')))

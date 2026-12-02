@@ -5,10 +5,16 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "test": "node scripts/check-project.js",
+    "test:integration": "node scripts/test-full-regression.js",
+    "test:roles": "node scripts/test-portal-roles.js",
     "check": "node scripts/check-project.js",
     "db:schema": "node scripts/apply-postgres-schema.js",
     "db:migrate": "node scripts/migrate-json-to-postgres.js",
     "db:duplicates": "node scripts/find-employee-duplicates.js"
+  },
+  "engines": {
+    "node": ">=20"
   },
   "license": "MIT",
   "dependencies": {

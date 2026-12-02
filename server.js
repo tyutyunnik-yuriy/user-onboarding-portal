@@ -18,6 +18,9 @@ const UNSAFE_ADMIN_PASSWORDS = new Set(["admin123", "change-me-before-publicatio
 const DEPARTMENT_MANAGER_POSITION = "Руководитель отдела";
 const MAX_JSON_BODY_BYTES = 1_000_000;
 const SESSION_MAX_AGE_MS = 8 * 60 * 60 * 1000;
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_MAX_FAILURES = 5;
+const TRUST_PROXY = process.env.TRUST_PROXY === "true";
 
 const requestTypes = {
   onboarding: "Подключение",
@@ -27,7 +30,7 @@ const requestTypes = {
 
 const requiredFieldsByType = {
   onboarding: ["lastName", "firstName", "email", "phone", "department", "subdivision", "position", "manager", "startDate", "accessLevel", "systems"],
-  offboarding: ["employeeId", "terminationDate", "disableTime", "handoverTo"],
+  offboarding: ["employeeId", "terminationDate", "disableTime"],
   permissions: ["employeeId"]
 };
 
@@ -62,7 +65,88 @@ const fieldLabels = {
 };
 
 const sessions = new Map();
+const loginFailures = new Map();
 let telegramOffset = 0;
+
+function requestIp(req) {
+  if (TRUST_PROXY) {
+    const forwarded = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+    if (forwarded) return forwarded;
+  }
+  return req.socket.remoteAddress || "unknown";
+}
+
+function safeEqual(left, right) {
+  const leftBuffer = Buffer.from(String(left));
+  const rightBuffer = Buffer.from(String(right));
+  if (leftBuffer.length !== rightBuffer.length) return false;
+  return crypto.timingSafeEqual(leftBuffer, rightBuffer);
+}
+
+function hashPortalPassword(password, salt = crypto.randomBytes(16).toString("hex")) {
+  return {
+    salt,
+    hash: crypto.scryptSync(String(password), salt, 64).toString("hex")
+  };
+}
+
+function verifyPortalPassword(password, salt, expectedHash) {
+  const actual = crypto.scryptSync(String(password), salt, 64);
+  const expected = Buffer.from(String(expectedHash), "hex");
+  return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
+}
+
+function loginAttempt(req) {
+  const key = requestIp(req);
+  const now = Date.now();
+  if (loginFailures.size > 1000) {
+    for (const [storedKey, entry] of loginFailures) {
+      if (now - entry.startedAt >= LOGIN_WINDOW_MS) loginFailures.delete(storedKey);
+    }
+  }
+  const current = loginFailures.get(key);
+  if (!current || now - current.startedAt >= LOGIN_WINDOW_MS) {
+    const fresh = { count: 0, startedAt: now };
+    loginFailures.set(key, fresh);
+    return { key, entry: fresh };
+  }
+  return { key, entry: current };
+}
+
+function publicUser(user) {
+  return {
+    id: user.id,
+    lastName: user.lastName,
+    firstName: user.firstName,
+    middleName: user.middleName,
+    fullName: user.fullName,
+    email: user.email,
+    department: user.department,
+    subdivision: user.subdivision,
+    position: user.position,
+    manager: user.manager,
+    isDepartmentManager: user.isDepartmentManager,
+    managedSubdivisions: user.managedSubdivisions,
+    accessLevel: user.accessLevel,
+    systems: user.systems,
+    status: user.status
+  };
+}
+
+function publicDictionaries(dictionaries) {
+  return {
+    ...dictionaries,
+    managers: (dictionaries.managers || []).map((manager) => ({
+      ...manager,
+      metadata: {
+        employeeId: manager.metadata?.employeeId || "",
+        department: manager.metadata?.department || "",
+        subdivisions: normalizeMetadataSubdivisions(manager.metadata),
+        subdivision: manager.metadata?.subdivision || ""
+      }
+    }))
+  };
+}
 
 const dictionaryTypes = {
   departments: "Отделы",
@@ -413,14 +497,25 @@ function getSession(req) {
   return session;
 }
 
-function requireAdmin(req, res) {
-  if (getSession(req)) return true;
+function requirePortalUser(req, res) {
+  const session = getSession(req);
+  if (session) return session;
   sendJson(res, 401, { error: "Требуется вход администратора" });
-  return false;
+  return null;
+}
+
+function requireAdministrator(req, res) {
+  const session = requirePortalUser(req, res);
+  if (!session) return null;
+  if (session.role === "admin") return session;
+  sendJson(res, 403, { error: "Недостаточно прав. Доступно только администратору" });
+  return null;
 }
 
 function cookieFlags(req) {
-  const forwardedProto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim();
+  const forwardedProto = TRUST_PROXY
+    ? String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim()
+    : "";
   const isSecure = req.socket.encrypted || forwardedProto === "https";
   return `HttpOnly; SameSite=Lax; Path=/${isSecure ? "; Secure" : ""}`;
 }
@@ -752,8 +847,10 @@ async function createRequest(payload, source = "web") {
 
   const errors = validateRequest(normalized);
   errors.push(...(await validateNewEmployeeUniqueness(normalized)));
-  const positionError = await validatePositionForDepartment(normalized);
-  if (positionError) errors.push(positionError);
+  if (normalized.requestType === "onboarding") {
+    const positionError = await validatePositionForDepartment(normalized);
+    if (positionError) errors.push(positionError);
+  }
   errors.push(...(await validateSystemsForSubdivision(normalized)));
   if (normalized.requestType === "permissions") {
     const accessChanged = normalized.requestedAccessLevel && normalized.requestedAccessLevel !== normalized.currentAccessLevel;
@@ -1050,7 +1147,7 @@ async function startTelegramPolling() {
           await telegramCall("sendMessage", {
             chat_id: chatId,
             text:
-              `Ваш Telegram chat ID: ${chatId}\n\nОтправьте заявку текстом.\n\nПодключение:\nТип: подключение\nФИО: Иван Иванов\nПочта: ivan@example.com\nТелефон: +380...\nОтдел: Продажи\nДолжность: Менеджер\nДата: 2026-06-10\nДоступ: Базовый\nСистемы: CRM, Почта\n\nУвольнение:\nТип: увольнение\nСотрудник: Иван Иванов\nПочта сотрудника: ivan@example.com\nДата увольнения: 2026-06-20\nОтключить: В день увольнения в 18:00\nПередать: Петр Петров\nДействия: Почта, CRM, VPN`
+              `Ваш Telegram chat ID: ${chatId}\n\nОтправьте заявку текстом.\n\nПодключение:\nТип: подключение\nФИО: Иван Иванов\nПочта: ivan@example.com\nТелефон: +380...\nОтдел: Продажи\nДолжность: Менеджер\nДата: 2026-06-10\nДоступ: Базовый\nСистемы: CRM, Почта\n\nУвольнение:\nТип: увольнение\nСотрудник: Иван Иванов\nПочта сотрудника: ivan@example.com\nДата увольнения: 2026-06-20\nОтключить: В день увольнения в 18:00`
           });
           continue;
         }
@@ -1088,7 +1185,10 @@ async function serveStatic(req, res, pathname) {
       ".css": "text/css; charset=utf-8",
       ".js": "text/javascript; charset=utf-8"
     };
-    res.writeHead(200, { "Content-Type": types[ext] || "application/octet-stream" });
+    res.writeHead(200, {
+      "Content-Type": types[ext] || "application/octet-stream",
+      "Cache-Control": ext === ".html" ? "no-cache" : "public, max-age=3600"
+    });
     res.end(data);
   } catch {
     sendText(res, 404, "Not found");
@@ -1096,6 +1196,12 @@ async function serveStatic(req, res, pathname) {
 }
 
 async function handleApi(req, res, pathname) {
+  if (req.method === "GET" && pathname === "/api/health") {
+    await storage.health();
+    sendJson(res, 200, { status: "ok" });
+    return;
+  }
+
   if (req.method === "POST" && pathname === "/api/requests") {
     const payload = await readBody(req);
     const { item, errors } = await createRequest(payload, "web");
@@ -1104,18 +1210,39 @@ async function handleApi(req, res, pathname) {
   }
 
   if (req.method === "POST" && pathname === "/api/login") {
+    const attempt = loginAttempt(req);
+    if (attempt.entry.count >= LOGIN_MAX_FAILURES) {
+      sendJson(res, 429, { error: "Слишком много попыток входа. Повторите позже" });
+      return;
+    }
     const payload = await readBody(req);
-    if (payload.username !== ADMIN_USER || payload.password !== ADMIN_PASSWORD) {
+    let authenticatedUser = null;
+    if (safeEqual(payload.username, ADMIN_USER) && safeEqual(payload.password, ADMIN_PASSWORD)) {
+      authenticatedUser = { id: "environment-admin", username: ADMIN_USER, role: "admin" };
+    } else {
+      const portalUser = await storage.findPortalUserByUsername(String(payload.username || "").trim());
+      if (portalUser && verifyPortalPassword(payload.password || "", portalUser.passwordSalt, portalUser.passwordHash)) {
+        authenticatedUser = portalUser;
+      }
+    }
+    if (!authenticatedUser) {
+      attempt.entry.count += 1;
       sendJson(res, 401, { error: "Неверный логин или пароль" });
       return;
     }
+    loginFailures.delete(attempt.key);
     const token = crypto.randomBytes(32).toString("hex");
-    sessions.set(token, { username: ADMIN_USER, createdAt: Date.now() });
+    sessions.set(token, {
+      userId: authenticatedUser.id,
+      username: authenticatedUser.username,
+      role: authenticatedUser.role,
+      createdAt: Date.now()
+    });
     res.writeHead(200, {
       "Content-Type": "application/json; charset=utf-8",
       "Set-Cookie": `session=${encodeURIComponent(token)}; ${cookieFlags(req)}; Max-Age=28800`
     });
-    res.end(JSON.stringify({ ok: true }));
+    res.end(JSON.stringify({ ok: true, user: { username: authenticatedUser.username, role: authenticatedUser.role } }));
     return;
   }
 
@@ -1131,31 +1258,82 @@ async function handleApi(req, res, pathname) {
   }
 
   if (req.method === "GET" && pathname === "/api/me") {
-    sendJson(res, 200, { authenticated: Boolean(getSession(req)) });
+    const session = getSession(req);
+    sendJson(res, 200, {
+      authenticated: Boolean(session),
+      user: session ? { username: session.username, role: session.role } : null
+    });
+    return;
+  }
+
+  if (req.method === "GET" && pathname === "/api/admin/portal-users") {
+    if (!requireAdministrator(req, res)) return;
+    const users = await storage.listPortalUsers();
+    sendJson(res, 200, {
+      users: [
+        { id: "environment-admin", username: ADMIN_USER, role: "admin", status: "active", source: "environment" },
+        ...users.map((user) => ({ ...user, source: "database" }))
+      ]
+    });
+    return;
+  }
+
+  if (req.method === "POST" && pathname === "/api/admin/portal-users") {
+    if (!requireAdministrator(req, res)) return;
+    const payload = await readBody(req);
+    const username = String(payload.username || "").trim();
+    const password = String(payload.password || "");
+    const role = String(payload.role || "viewer");
+    const errors = [];
+    if (!/^[a-zA-Z0-9._-]{3,64}$/.test(username)) {
+      errors.push("Логин должен содержать от 3 до 64 латинских букв, цифр или символов . _ -");
+    }
+    if (password.length < 10) errors.push("Пароль должен содержать не менее 10 символов");
+    if (!['admin', 'viewer'].includes(role)) errors.push("Некорректная роль пользователя");
+    const existingUsers = await storage.listPortalUsers();
+    if (
+      username.toLowerCase() === ADMIN_USER.toLowerCase() ||
+      existingUsers.some((user) => user.username.toLowerCase() === username.toLowerCase())
+    ) {
+      errors.push("Пользователь с таким логином уже существует");
+    }
+    if (errors.length) {
+      sendJson(res, 422, { errors });
+      return;
+    }
+    const credentials = hashPortalPassword(password);
+    const user = await storage.createPortalUser({
+      id: crypto.randomUUID(),
+      username,
+      role,
+      passwordHash: credentials.hash,
+      passwordSalt: credentials.salt
+    });
+    sendJson(res, 201, { user });
     return;
   }
 
   if (req.method === "GET" && pathname === "/api/users") {
     const users = await storage.listUsers();
-    sendJson(res, 200, { users });
+    sendJson(res, 200, { users: users.map(publicUser) });
     return;
   }
 
   if (req.method === "GET" && pathname === "/api/dictionaries") {
     const dictionaries = await listDictionariesWithManagers();
-    sendJson(res, 200, { dictionaries });
+    sendJson(res, 200, { dictionaries: publicDictionaries(dictionaries) });
     return;
   }
 
   if (req.method === "GET" && pathname === "/api/admin/dictionaries") {
-    if (!requireAdmin(req, res)) return;
+    if (!requirePortalUser(req, res)) return;
     const dictionaries = await listDictionariesWithManagers({ includeArchived: true });
     sendJson(res, 200, { dictionaries, types: dictionaryTypes });
     return;
   }
 
   if (req.method === "POST" && pathname === "/api/admin/dictionaries") {
-    if (!requireAdmin(req, res)) return;
+    if (!requireAdministrator(req, res)) return;
     const payload = await readBody(req);
     if (!editableDictionaryTypes[payload.type]) {
       sendJson(res, 422, { error: "Руководители редактируются в разделе «Сотрудники»: отметьте сотрудника как руководителя отдела." });
@@ -1176,7 +1354,7 @@ async function handleApi(req, res, pathname) {
 
   const dictionaryMatch = pathname.match(/^\/api\/admin\/dictionaries\/([^/]+)$/);
   if (dictionaryMatch && req.method === "PATCH") {
-    if (!requireAdmin(req, res)) return;
+    if (!requireAdministrator(req, res)) return;
     if (dictionaryMatch[1].startsWith("employee-manager-")) {
       sendJson(res, 422, { error: "Руководители редактируются в разделе «Сотрудники»: откройте карточку сотрудника и измените признак руководителя." });
       return;
@@ -1202,14 +1380,14 @@ async function handleApi(req, res, pathname) {
   }
 
   if (req.method === "GET" && pathname === "/api/admin/users") {
-    if (!requireAdmin(req, res)) return;
+    if (!requirePortalUser(req, res)) return;
     const users = await storage.listUsers({ includeDismissed: true });
     sendJson(res, 200, { users });
     return;
   }
 
   if (req.method === "POST" && pathname === "/api/admin/users") {
-    if (!requireAdmin(req, res)) return;
+    if (!requireAdministrator(req, res)) return;
     const payload = await readBody(req);
     const users = await storage.listUsers({ includeDismissed: true });
     const user = normalizeUser(payload);
@@ -1226,7 +1404,7 @@ async function handleApi(req, res, pathname) {
 
   const userMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)$/);
   if (userMatch && req.method === "PATCH") {
-    if (!requireAdmin(req, res)) return;
+    if (!requireAdministrator(req, res)) return;
     const payload = await readBody(req);
     const users = await storage.listUsers({ includeDismissed: true });
     const existing = users.find((user) => user.id === userMatch[1]);
@@ -1248,7 +1426,7 @@ async function handleApi(req, res, pathname) {
   }
 
   if (req.method === "GET" && pathname === "/api/requests") {
-    if (!requireAdmin(req, res)) return;
+    if (!requirePortalUser(req, res)) return;
     const requests = await storage.listRequests();
     sendJson(res, 200, { requests });
     return;
@@ -1256,7 +1434,7 @@ async function handleApi(req, res, pathname) {
 
   const statusMatch = pathname.match(/^\/api\/requests\/([^/]+)\/status$/);
   if (req.method === "PATCH" && statusMatch) {
-    if (!requireAdmin(req, res)) return;
+    if (!requireAdministrator(req, res)) return;
     const payload = await readBody(req);
     const allowed = ["new", "in_progress", "approved", "rejected", "done"];
     if (!allowed.includes(payload.status)) {
@@ -1298,6 +1476,14 @@ async function handleApi(req, res, pathname) {
 }
 
 const server = http.createServer(async (req, res) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "SAMEORIGIN");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  res.setHeader(
+    "Content-Security-Policy",
+    "default-src 'self'; script-src 'self' https://unpkg.com https://telegram.org; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
+  );
   const url = new URL(req.url, `http://${req.headers.host}`);
   try {
     if (url.pathname.startsWith("/api/")) {

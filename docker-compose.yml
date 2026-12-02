@@ -3,7 +3,8 @@ services:
     build: .
     restart: unless-stopped
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
     environment:
       DATABASE_URL: postgres://hr_app:hr_app_password@postgres:5432/hr_requests
       NODE_ENV: ${NODE_ENV:-production}
@@ -13,9 +14,16 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-change-me-before-publication}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_ADMIN_CHAT_ID: ${TELEGRAM_ADMIN_CHAT_ID:-}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
     ports:
-      - "3002:3002"
+      - "${APP_BIND_ADDRESS:-127.0.0.1}:3002:3002"
     command: sh -c "node scripts/wait-for-postgres.js && node scripts/apply-postgres-schema.js && node server.js"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
 
   postgres:
     image: postgres:16
@@ -25,9 +33,14 @@ services:
       POSTGRES_USER: hr_app
       POSTGRES_PASSWORD: hr_app_password
     ports:
-      - "5432:5432"
+      - "${POSTGRES_BIND_ADDRESS:-127.0.0.1}:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hr_app -d hr_requests"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
 volumes:
   postgres_data:

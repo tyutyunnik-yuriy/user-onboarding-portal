@@ -18,9 +18,16 @@ const dictionarySelects = [...document.querySelectorAll("[data-dictionary]")];
 const dictionaryCheckboxGroups = [...document.querySelectorAll("[data-checkbox-dictionary]")];
 const offboardingSystemsGroup = document.querySelector("[data-employee-offboarding-systems]");
 const permissionSystemsGroup = document.querySelector("[data-permission-systems]");
+const onboardingSystemsFieldset = document.querySelector("#onboardingSystemsFieldset");
+const confirmationDialog = document.querySelector("#requestConfirmationDialog");
+const confirmationSummary = document.querySelector("#requestConfirmationSummary");
+const confirmationMessage = document.querySelector("#requestConfirmationMessage");
+const confirmationSubmitButton = document.querySelector("[data-confirmation-submit]");
+const confirmationCancelButtons = [...document.querySelectorAll("[data-confirmation-cancel]")];
 
 let employees = [];
 let dictionaries = { departments: [], positions: [], subdivisions: [], managers: [], accessLevels: [], systems: [] };
+let pendingPayload = null;
 
 function initTelegramWebApp() {
   const webApp = window.Telegram?.WebApp;
@@ -82,11 +89,9 @@ function syncRequestType() {
 
 typeInputs.forEach((input) => input.addEventListener("change", syncRequestType));
 syncRequestType();
+window.lucide?.createIcons();
 
 function fillEmployeeFields(employee) {
-  if (employee?.manager && !form.elements.handoverTo.value) {
-    form.elements.handoverTo.value = employee.manager;
-  }
   renderSelectedEmployeeSummary("offboarding", employee);
   fillOffboardingSystems(employee);
 }
@@ -199,7 +204,16 @@ function fillPositionSelect(selected = form.elements.position.value) {
 }
 
 function fillOnboardingSystems() {
-  const targetSubdivision = form.elements.subdivision.value || form.elements.department.value;
+  const departmentSelected = Boolean(form.elements.department.value);
+  onboardingSystemsFieldset.classList.toggle("hidden", !departmentSelected);
+  if (!departmentSelected) {
+    dictionaryCheckboxGroups.forEach((group) => {
+      if (group.dataset.checkboxDictionary === "systems") group.innerHTML = "";
+    });
+    return;
+  }
+
+  const targetSubdivision = form.elements.subdivision.value;
   dictionaryCheckboxGroups.forEach((group) => {
     const items =
       group.dataset.checkboxDictionary === "systems"
@@ -536,10 +550,7 @@ function validateChoiceGroups(payload) {
   return "";
 }
 
-form.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  message.textContent = "Отправляем...";
-
+function buildRequestPayload() {
   const formData = new FormData(form);
   const payload = Object.fromEntries(formData.entries());
   payload.systems = formData.getAll("systems");
@@ -551,8 +562,7 @@ form.addEventListener("submit", async (event) => {
   if (payload.requestType === "permissions") {
     const employee = employees.find((item) => item.id === payload.permissionEmployeeId);
     if (!employee) {
-      message.textContent = "Выберите сотрудника из найденных результатов";
-      return;
+      return { error: "Выберите сотрудника из найденных результатов" };
     }
     const currentSystems = employee?.systems || [];
     const requestedSystems = payload.requestedSystems || [];
@@ -565,21 +575,95 @@ form.addEventListener("submit", async (event) => {
   if (payload.requestType === "offboarding") {
     const employee = employees.find((item) => item.id === payload.employeeId);
     if (!employee) {
-      message.textContent = "Выберите сотрудника из найденных результатов";
-      return;
+      return { error: "Выберите сотрудника из найденных результатов" };
     }
     payload.offboardingActions = [];
   }
 
   const choiceError = validateChoiceGroups(payload);
   if (choiceError) {
-    message.textContent = choiceError;
-    return;
+    return { error: choiceError };
   }
 
   form.querySelectorAll("[data-mirror-to]:not(:disabled)").forEach((field) => {
     payload[field.dataset.mirrorTo] = field.value;
   });
+
+  return { payload };
+}
+
+function confirmationRows(payload) {
+  const typeNames = {
+    onboarding: "Подключение нового пользователя",
+    offboarding: "Увольнение и отключение доступов",
+    permissions: "Изменение прав сотрудника"
+  };
+  const rows = [["Тип заявки", typeNames[payload.requestType]]];
+  if (payload.requestType === "onboarding") {
+    rows.push(
+      ["Сотрудник", [payload.lastName, payload.firstName, payload.middleName].filter(Boolean).join(" ")],
+      ["Рабочая почта", payload.email],
+      ["Телефон", payload.phone],
+      ["Бизнес-юнит", payload.subdivision],
+      ["Отдел", payload.department],
+      ["Должность", payload.position],
+      ["Руководитель", payload.manager],
+      ["Дата начала работы", payload.startDate],
+      ["Уровень доступа", payload.accessLevel],
+      ["Системы", payload.systems.join(", ")]
+    );
+  } else {
+    const employee = employees.find((item) => item.id === payload.employeeId);
+    rows.push(
+      ["Сотрудник", employee?.fullName || "—"],
+      ["Рабочая почта", employee?.email || "—"],
+      ["Бизнес-юнит", employee?.subdivision || "—"],
+      ["Отдел", employee?.department || "—"]
+    );
+    if (payload.requestType === "offboarding") {
+      rows.push(["Дата увольнения", payload.terminationDate], ["Отключение доступов", payload.disableTime]);
+    } else {
+      rows.push(
+        ["Новый уровень доступа", payload.requestedAccessLevel || "Без изменений"],
+        ["Добавить системы", payload.systemsToAdd.join(", ") || "Нет"],
+        ["Удалить системы", payload.systemsToRemove.join(", ") || "Нет"]
+      );
+    }
+  }
+  if (payload.comment) rows.push(["Комментарий", payload.comment]);
+  return rows;
+}
+
+function openConfirmation(payload) {
+  const confirmationIcons = {
+    onboarding: "user-round-plus",
+    offboarding: "user-round-minus",
+    permissions: "shield-check"
+  };
+  pendingPayload = payload;
+  confirmationDialog.dataset.requestType = payload.requestType;
+  confirmationDialog.querySelector("[data-confirmation-icon]").innerHTML = `<i data-lucide="${confirmationIcons[payload.requestType]}" aria-hidden="true"></i>`;
+  confirmationMessage.textContent = "";
+  confirmationSummary.innerHTML = confirmationRows(payload)
+    .map(([label, value]) => `<div><span>${escapeHtml(label)}</span><strong>${escapeHtml(value || "—")}</strong></div>`)
+    .join("");
+  confirmationDialog.showModal();
+  confirmationSubmitButton.focus();
+  window.lucide?.createIcons();
+}
+
+function closeConfirmation() {
+  if (confirmationSubmitButton.disabled) return;
+  pendingPayload = null;
+  confirmationMessage.textContent = "";
+  confirmationDialog.close();
+}
+
+async function submitConfirmedRequest() {
+  if (!pendingPayload || confirmationSubmitButton.disabled) return;
+  confirmationSubmitButton.disabled = true;
+  confirmationCancelButtons.forEach((button) => (button.disabled = true));
+  confirmationMessage.textContent = "Создаём заявку...";
 
   let response;
   let result;
@@ -587,24 +671,55 @@ form.addEventListener("submit", async (event) => {
     response = await fetch("/api/requests", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(pendingPayload)
     });
     result = await response.json();
   } catch {
-    message.textContent = "Сервер не отвечает. Проверьте, что приложение запущено.";
+    confirmationMessage.textContent = "Сервер не отвечает. Проверьте, что приложение запущено.";
+    confirmationSubmitButton.disabled = false;
+    confirmationCancelButtons.forEach((button) => (button.disabled = false));
     return;
   }
 
   if (!response.ok) {
-    message.textContent = result.errors?.join(". ") || result.error || "Не удалось отправить заявку";
+    confirmationMessage.textContent = result.errors?.join(". ") || result.error || "Не удалось отправить заявку";
+    confirmationSubmitButton.disabled = false;
+    confirmationCancelButtons.forEach((button) => (button.disabled = false));
     return;
   }
 
+  const requestNumber = result.item.id.slice(0, 8);
+  pendingPayload = null;
+  confirmationDialog.close();
+  confirmationSubmitButton.disabled = false;
+  confirmationCancelButtons.forEach((button) => (button.disabled = false));
   form.reset();
   fillEmployeeFields(null);
   fillPermissionFields(null);
   renderEmployeeSearchResults("offboarding");
   renderEmployeeSearchResults("permissions");
+  fillDepartmentSelect("");
+  fillPositionSelect("");
+  fillOnboardingSystems();
+  syncManagerByDepartment();
   syncRequestType();
-  message.textContent = `Заявка создана. Номер: ${result.item.id.slice(0, 8)}`;
+  message.textContent = `Заявка создана. Номер: ${requestNumber}`;
+}
+
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  message.textContent = "";
+  const { payload, error } = buildRequestPayload();
+  if (error) {
+    message.textContent = error;
+    return;
+  }
+  openConfirmation(payload);
+});
+
+confirmationSubmitButton.addEventListener("click", submitConfirmedRequest);
+confirmationCancelButtons.forEach((button) => button.addEventListener("click", closeConfirmation));
+confirmationDialog.addEventListener("cancel", (event) => {
+  event.preventDefault();
+  closeConfirmation();
 });
