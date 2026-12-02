@@ -10,6 +10,7 @@
     "test:roles": "node scripts/test-portal-roles.js",
     "test:security": "node scripts/test-security.js",
     "test:security-unit": "node scripts/test-security-unit.js",
+    "test:security-unit": "node scripts/test-security-unit.js",
     "test:workflows": "node scripts/test-request-workflows.js",
     "check": "node scripts/check-project.js",
     "db:schema": "node scripts/apply-postgres-schema.js",
@@ -20,6 +21,7 @@
     "node": ">=20"
   },
   "license": "MIT",
+  "packageManager": "pnpm@12.25.1",
   "dependencies": {
     "pg": "^8.12.0"
   }

@@ -23,7 +23,7 @@ const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_MAX_FAILURES = 5;
 const TRUST_PROXY = process.env.TRUST_PROXY === "true";
 const REQUIRE_HTTPS = process.env.REQUIRE_HTTPS === "true";
-const loginLimiter = new RateLimiter(30, LOGIN_WINDOW_MS);
+const loginLimiter = new RateLimiter(100, LOGIN_WINDOW_MS);
 const accountLoginLimiter = new RateLimiter(LOGIN_MAX_FAILURES, LOGIN_WINDOW_MS);
 const submissionLimiter = new RateLimiter(20, 60 * 60 * 1000);
 const apiLimiter = new RateLimiter(600, 60 * 1000);
@@ -204,7 +204,7 @@ function hasSubdivisionOverlap(leftMetadata = {}, rightMetadata = {}) {
 }
 
 function normalizeDictionaryItem(payload, existing = {}) {
-  const type = editableDictionaryTypes[payload.type] ? payload.type : existing.type;
+  const type = Object.hasOwn(editableDictionaryTypes, payload.type) ? payload.type : existing.type;
   const subdivisions = Array.isArray(payload.subdivisions)
     ? payload.subdivisions.map((item) => String(item).trim()).filter(Boolean)
     : String(payload.subdivisions || payload.subdivision || payload.metadata?.subdivisions || payload.metadata?.subdivision || "")
@@ -1300,9 +1300,12 @@ async function handleApi(req, res, pathname) {
       sendJson(res, 401, { error: "Неверный логин или пароль" });
       return;
     }
+    accountLoginLimiter.entries.delete(`${requestIp(req)}:${username.toLowerCase()}`);
     for (const [id, session] of sessions) {
-      if (Date.now() - session.createdAt >= SESSION_MAX_AGE_MS || session.userId === authenticatedUser.id) sessions.delete(id);
+      if (Date.now() - session.createdAt >= SESSION_MAX_AGE_MS) sessions.delete(id);
     }
+    const userSessions = [...sessions.entries()].filter(([, session]) => session.userId === authenticatedUser.id);
+    while (userSessions.length >= 5) sessions.delete(userSessions.shift()[0]);
     if (sessions.size >= 1000) throw httpError(503, "Слишком много активных сеансов");
     const previous = parseCookies(req).session;
     if (previous) sessions.delete(previous);

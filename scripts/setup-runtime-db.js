@@ -40,7 +40,7 @@ async function main() {
     await client.query(`REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM ${ident}`);
     const tables = ["employees", "requests", "request_history", "dictionary_items", "portal_users"];
     for (const table of tables) {
-      await client.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON public.${escapeIdentifier(table)} TO ${ident}`);
+      await client.query(`GRANT SELECT, INSERT, UPDATE ON public.${escapeIdentifier(table)} TO ${ident}`);
     }
     const audit = await client.query("SELECT to_regclass('public.audit_logs') AS name");
     if (audit.rows[0].name) {

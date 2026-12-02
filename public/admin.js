@@ -1360,7 +1360,20 @@ function setActiveTab(name) {
   } else if (name === "dictionaries") {
     renderDictionaries();
   }
+  window.requestAnimationFrame(positionSubmenuConnector);
 }
+
+function positionSubmenuConnector() {
+  const parent = document.querySelector(".tabs .tab.active");
+  if (!parent || !["requests", "dictionaries"].includes(parent.dataset.tab)) return;
+  const submenu = document.querySelector(`#${parent.dataset.tab}Tab .dictionary-subnav`);
+  if (!submenu) return;
+  const parentBounds = parent.getBoundingClientRect();
+  const submenuBounds = submenu.getBoundingClientRect();
+  submenu.style.setProperty("--submenu-x", `${parentBounds.left + parentBounds.width / 2 - submenuBounds.left}px`);
+}
+
+window.addEventListener("resize", positionSubmenuConnector);
 
 function resetEmployeeForm() {
   moveEmployeeFormHome();

@@ -21,6 +21,8 @@ services:
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_ADMIN_CHAT_ID: ${TELEGRAM_ADMIN_CHAT_ID:-}
       TRUST_PROXY: ${TRUST_PROXY:-false}
+      TRUSTED_PROXY_IPS: ${TRUSTED_PROXY_IPS:-127.0.0.1,::1,::ffff:127.0.0.1}
+      REQUIRE_HTTPS: ${REQUIRE_HTTPS:-false}
     ports:
       - "${APP_BIND_ADDRESS:-127.0.0.1}:3002:3002"
     user: node
@@ -28,7 +30,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     read_only: true
-    tmpfs: [/tmp:rw,noexec,nosuid,size=64m]
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=64m"]
     mem_limit: 512m
     cpus: 1.0
     pids_limit: 128
@@ -57,7 +59,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     read_only: true
-    tmpfs: [/tmp:rw,noexec,nosuid,size=64m]
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=64m"]
     mem_limit: 512m
     cpus: 1.0
     pids_limit: 64
