@@ -66,8 +66,12 @@ async function main() {
   }
   for (const length of [15, 128]) {
     const username = `boundary-${length}-${suffix}`;
-    await expect("/api/admin/portal-users", admin, "POST", { username, password: "x".repeat(length), role: "viewer" }, 201);
-    await login(username, "x".repeat(length));
+    const boundaryPassword = "Qr7!m2-z9.V4pL8x".repeat(9).slice(0, length);
+    await expect("/api/admin/portal-users", admin, "POST", { username, password: boundaryPassword, role: "viewer" }, 201);
+    await login(username, boundaryPassword);
+  }
+  for (const weakPassword of ["x".repeat(15), "123456789012345", "passwordpassword"]) {
+    await expect("/api/admin/portal-users", admin, "POST", { username: `weak-${suffix}`, password: weakPassword, role: "viewer" }, 422);
   }
   const accounts = {};
   for (const role of ["requester", "viewer", "admin"]) {

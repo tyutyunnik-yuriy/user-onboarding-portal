@@ -4,7 +4,7 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 const storage = require("./storage/postgresStorage");
 const { validateStatusTransition } = require("./services/statusWorkflow");
-const { hashPassword, verifyPassword, RateLimiter, sameOrigin, PASSWORD_MAX_LENGTH } = require("./services/security");
+const { hashPassword, verifyPassword, RateLimiter, sameOrigin, PASSWORD_MAX_LENGTH, validateNewPassword } = require("./services/security");
 
 const PORT = Number(process.env.PORT || 3002);
 const HOST = process.env.HOST || "127.0.0.1";
@@ -1407,7 +1407,8 @@ async function handleApi(req, res, pathname) {
     if (!/^[a-zA-Z0-9._-]{3,64}$/.test(username)) {
       errors.push("Логин должен содержать от 3 до 64 латинских букв, цифр или символов . _ -");
     }
-    if (password.length < 15 || password.length > PASSWORD_MAX_LENGTH) errors.push("Пароль должен содержать от 15 до 128 символов");
+    const passwordError = validateNewPassword(password, username);
+    if (passwordError) errors.push(passwordError);
     if (!["admin", "viewer", "requester"].includes(role)) errors.push("Некорректная роль пользователя");
     if (telegramUserId && !/^[1-9]\d{0,19}$/.test(telegramUserId)) errors.push("Некорректный Telegram user ID");
     const existingUsers = await storage.listPortalUsers();

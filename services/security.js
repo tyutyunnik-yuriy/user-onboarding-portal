@@ -4,6 +4,21 @@ const { promisify } = require("node:util");
 const scrypt = promisify(crypto.scrypt);
 const PASSWORD_MAX_LENGTH = 128;
 let passwordJobs = 0;
+const blockedPasswords = new Set([
+  "passwordpassword", "password123456789", "123456789012345", "12345678901234567890",
+  "qwertyuiopasdfgh", "adminadminadmin", "administrator123", "change-me-before-publication"
+]);
+
+function validateNewPassword(password, username = "") {
+  if (typeof password !== "string" || [...password].length < 15 || password.length > PASSWORD_MAX_LENGTH) {
+    return "Пароль должен содержать от 15 до 128 символов";
+  }
+  const normalized = password.normalize("NFKC").toLowerCase();
+  if (blockedPasswords.has(normalized) || /^(.)\1+$/u.test(normalized) || normalized === String(username).toLowerCase()) {
+    return "Этот пароль слишком предсказуем. Выберите уникальную парольную фразу";
+  }
+  return "";
+}
 
 async function derivePassword(password, salt) {
   if (typeof password !== "string" || password.length > PASSWORD_MAX_LENGTH) return null;
@@ -66,4 +81,4 @@ function sameOrigin(req) {
   }
 }
 
-module.exports = { hashPassword, verifyPassword, RateLimiter, sameOrigin, PASSWORD_MAX_LENGTH };
+module.exports = { hashPassword, verifyPassword, RateLimiter, sameOrigin, PASSWORD_MAX_LENGTH, validateNewPassword };
