@@ -121,7 +121,7 @@ async function main() {
   await expect(`/api/admin/portal-users/${accounts.viewer.id}`, admin, "PATCH", { status: "disabled" }, 200);
   await expect("/api/requests", accounts.viewer.session, "GET", undefined, 401);
   await expect("/api/login", {}, "POST", { username: accounts.viewer.username, password }, 401);
-  await expect(`/api/admin/portal-users/${accounts.requester.id}`, admin, "PATCH", { role: "viewer", telegramUserId: "123456789" }, 200);
+  await expect(`/api/admin/portal-users/${accounts.requester.id}`, admin, "PATCH", { role: "viewer", telegramUserId: `${Date.now()}${process.pid}` }, 200);
   await expect("/api/users", accounts.requester.session, "GET", undefined, 401);
   const changed = await login(accounts.requester.username, password);
   await expect("/api/requests", changed, "POST", {}, 403);

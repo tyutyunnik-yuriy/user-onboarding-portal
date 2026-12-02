@@ -160,14 +160,16 @@ pnpm test
 Интеграционные тесты запускаются против отдельного тестового сервера и базы:
 
 ```bash
-TEST_BASE_URL=http://127.0.0.1:3011 pnpm test:integration
+TEST_BASE_URL=http://127.0.0.1:3014 pnpm test:integration
 ```
 
 Проверка разграничения прав:
 
 ```bash
-TEST_BASE_URL=http://127.0.0.1:3011 pnpm test:roles
+TEST_BASE_URL=http://127.0.0.1:3014 pnpm test:roles
 ```
+
+Тесты, изменяющие данные, допускают только отдельный сервер на `localhost:3014`; используйте отдельную тестовую базу, например `hr_security_test`. Рабочую базу в тестовом процессе не подключайте. По умолчанию тесты ожидают `TEST_ADMIN_USER=security-admin` и `TEST_ADMIN_PASSWORD=Security-test-password-2026`; задайте эти же значения изолированному серверу. Дополнительные проверки: `pnpm test:security`, `pnpm test:security-unit` и `pnpm test:workflows`.
 
 ## Статусы заявок
 
