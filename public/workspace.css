@@ -16,6 +16,17 @@
   --shadow: none;
   --shadow-soft: 0 2px 5px #17231e04;
   --radius: 8px;
+  --brand-deep: #104c3b;
+  --type-onboarding: #168464;
+  --type-offboarding: #bb4277;
+  --type-permissions: #2174d4;
+  --module-requests: #117b82;
+  --module-dictionaries: #2174d4;
+  --status-new: #2174d4;
+  --status-progress: #9b6d14;
+  --status-approved: #117b82;
+  --status-done: #168464;
+  --status-rejected: #bb4277;
 }
 
 body { background: var(--bg); font-size: 14px; line-height: 1.5; }
@@ -166,9 +177,9 @@ legend { font-size: 12px; font-weight: 600; }
 .request-comment-group textarea { background: white; min-height: 100px; }
 .systems-picker { background: #eef5f0; border-color: #dce8df; padding: 18px; }
 .request-submit-actions { padding-top: 20px; border-top: 1px solid var(--line); margin-top: 10px; }
-#requestForm { --submit-color: #168464; }
-#requestForm:has(input[name="requestType"][value="offboarding"]:checked) { --submit-color: #bb4277; }
-#requestForm:has(input[name="requestType"][value="permissions"]:checked) { --submit-color: #2174d4; }
+#requestForm { --submit-color: var(--type-onboarding); }
+#requestForm:has(input[name="requestType"][value="offboarding"]:checked) { --submit-color: var(--type-offboarding); }
+#requestForm:has(input[name="requestType"][value="permissions"]:checked) { --submit-color: var(--type-permissions); }
 #requestForm .request-submit-actions button[type="submit"] { background: var(--submit-color); }
 #requestForm .request-submit-actions button[type="submit"]:hover { background: color-mix(in srgb, var(--submit-color) 88%, #000); }
 #requestForm .request-submit-actions button[type="submit"]:focus-visible { outline-color: var(--submit-color); }
@@ -497,17 +508,21 @@ input[type="checkbox"], input[type="radio"] { min-height: 17px; width: 17px; hei
 .request-account #requestLogout svg { width: 15px; height: 15px; }
 
 .request-form-body .request-intro {
-  grid-template-columns: minmax(0, 1fr) 260px;
+  grid-template-columns: minmax(0, 1fr) 180px;
   align-items: center;
   gap: 48px;
   min-height: 244px;
   padding: 28px 0;
   border: 0;
   border-radius: 0;
-  background: #104c3b;
-  box-shadow: 0 0 0 100vmax #104c3b;
+  position: relative;
+  isolation: isolate;
+  background: transparent;
+  box-shadow: none;
   clip-path: inset(0 -100vmax);
 }
+.request-form-body .request-intro::before { content: ""; position: absolute; z-index: -1; inset-block: 0; left: 50%; width: 100vw; transform: translateX(-50%); background: #104c3b url('/request-header-texture.png') center / cover no-repeat; }
+.request-form-body { overflow-x: clip; }
 .request-intro .request-intro-eyebrow {
   margin: 0 0 12px;
   color: #a7e7cb;
@@ -518,7 +533,7 @@ input[type="checkbox"], input[type="radio"] { min-height: 17px; width: 17px; hei
 }
 .request-form-body .request-intro h1 { margin: 0; color: #fff; font-size: 40px; font-weight: 600; line-height: 1.15; }
 .request-intro .request-intro-eyebrow + h1 + p { margin: 14px 0 0; max-width: 430px; color: #cee3d9; font-size: 14px; }
-.request-header-art { position: relative; width: 260px; height: 188px; justify-self: end; }
+.request-header-art { position: relative; width: 260px; height: 188px; justify-self: end; transform: scale(.7); transform-origin: right center; }
 .header-sheet { position: absolute; display: flex; flex-direction: column; gap: 12px; padding: 24px; width: 136px; height: 164px; border: 1px solid #d1e5d9; border-radius: 6px; }
 .header-sheet svg { width: 27px; height: 27px; margin-bottom: 9px; flex-shrink: 0; stroke-width: 1.6; }
 .header-sheet span { display: block; height: 3px; flex-shrink: 0; background: #b7cfc2; border-radius: 2px; }
@@ -548,6 +563,93 @@ input, select { line-height: 20px; }
 .status-controls button, .toolbar button, .actions button,
 .dictionary-form-actions button, .request-confirmation-actions button { min-height: 44px; }
 .status-controls select { flex: 0 1 240px; max-width: 240px; }
+
+/* A category colors its workflow; a status colors its result. */
+.type-switch .request-type-onboarding { --type-color: var(--type-onboarding); }
+.type-switch .request-type-offboarding { --type-color: var(--type-offboarding); }
+.type-switch .request-type-permissions { --type-color: var(--type-permissions); }
+#requestForm :is(input, select, textarea):focus { border-color: var(--submit-color); box-shadow: 0 0 0 3px color-mix(in srgb, var(--submit-color) 14%, transparent); }
+#requestForm :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--submit-color); }
+.type-switch label:has(input:focus-visible) { outline-color: var(--type-color); }
+#requestForm .info-chip { color: var(--submit-color); background: color-mix(in srgb, var(--submit-color) 8%, white); border-color: color-mix(in srgb, var(--submit-color) 22%, white); }
+#requestForm [data-selected-employee-summary], #requestForm .employee-search-result:hover, #requestForm .employee-search-result.active { background: color-mix(in srgb, var(--submit-color) 7%, white); border-color: color-mix(in srgb, var(--submit-color) 22%, white); }
+#requestForm .request-section-heading > span { color: var(--submit-color); background: color-mix(in srgb, var(--submit-color) 10%, white); }
+.request-confirmation-dialog { --confirmation-color: var(--type-onboarding); }
+.request-confirmation-dialog[data-request-type="offboarding"] { --confirmation-color: var(--type-offboarding); }
+.request-confirmation-dialog[data-request-type="permissions"] { --confirmation-color: var(--type-permissions); }
+.request-confirmation-actions [data-confirmation-submit] { box-shadow: none; }
+.request-confirmation-actions [data-confirmation-submit]:hover { background: color-mix(in srgb, var(--confirmation-color) 88%, black); box-shadow: none; filter: none; }
+.request-onboarding, .employee-active { --row-accent: var(--type-onboarding); }
+.request-offboarding, .employee-dismissed { --row-accent: var(--type-offboarding); }
+.request-permissions { --row-accent: var(--type-permissions); }
+.request-card:is(.request-onboarding, .request-offboarding, .request-permissions), .employee-card:is(.employee-active, .employee-dismissed) { border-left-color: var(--row-accent); }
+.request-card .request-type, .employee-card .employee-state { color: var(--row-accent); }
+.request-card .request-summary:hover, .employee-card .employee-summary:hover { background: color-mix(in srgb, var(--row-accent) 7%, white); }
+.legend-swatch.hired, .horizontal-chart-bar.hired { background: var(--type-onboarding); }
+.legend-swatch.dismissed, .horizontal-chart-bar.dismissed { background: var(--type-offboarding); }
+.chart-bar.hired { background: var(--type-onboarding); }
+.chart-bar.dismissed { background: var(--type-offboarding); }
+.chart-values .hired { color: var(--type-onboarding); }
+.chart-values .dismissed { color: var(--type-offboarding); }
+.tab-requests { --tab-color: var(--module-requests); }
+.tab-dictionaries { --tab-color: var(--module-dictionaries); }
+.request-subnav .dictionary-subnav-icon { color: var(--module-requests); background: color-mix(in srgb, var(--module-requests) 10%, white); }
+.request-subnav::before { background: var(--module-requests); }
+.request-subnav::after { border-color: var(--module-requests); }
+.request-status-filter[data-request-status=""] { --filter-color: var(--module-requests); }
+.request-status-filter[data-request-status="new"] { --filter-color: var(--status-new); }
+.request-status-filter[data-request-status="in_progress"] { --filter-color: var(--status-progress); }
+.request-status-filter[data-request-status="done"] { --filter-color: var(--status-done); }
+.request-status-filter[data-request-status="rejected"] { --filter-color: var(--status-rejected); }
+.status.new { color: var(--status-new); background: color-mix(in srgb, var(--status-new) 9%, white); }
+.status.in_progress { color: var(--status-progress); background: color-mix(in srgb, var(--status-progress) 10%, white); }
+.status.approved { color: var(--status-approved); background: color-mix(in srgb, var(--status-approved) 9%, white); }
+.status.done { color: var(--status-done); background: color-mix(in srgb, var(--status-done) 9%, white); }
+.status.rejected { color: var(--status-rejected); background: color-mix(in srgb, var(--status-rejected) 9%, white); }
+.employee-active .status.approved, .dictionary-active .status.approved { color: var(--status-done); background: color-mix(in srgb, var(--status-done) 9%, white); }
+.metric-new { --metric-color: var(--status-new); }
+.metric-progress { --metric-color: var(--status-progress); }
+.metric-done { --metric-color: var(--status-done); }
+.metric-rejected { --metric-color: var(--status-rejected); }
+.metric-employees { --metric-color: var(--module-dictionaries); }
+.balance.positive { color: var(--type-onboarding); background: color-mix(in srgb, var(--type-onboarding) 9%, white); }
+.balance.negative { color: var(--type-offboarding); background: color-mix(in srgb, var(--type-offboarding) 9%, white); }
+.employee-status-filters button.active { color: var(--module-dictionaries); background: color-mix(in srgb, var(--module-dictionaries) 9%, white); }
+.employee-status-filters [data-employee-status="active"].active { color: var(--type-onboarding); background: color-mix(in srgb, var(--type-onboarding) 9%, white); }
+.employee-status-filters [data-employee-status="dismissed"].active { color: var(--type-offboarding); background: color-mix(in srgb, var(--type-offboarding) 9%, white); }
+.status-controls:has([data-status-for]) { --status-action: var(--status-new); }
+.status-controls:has([data-status-for] option[value="in_progress"]:checked) { --status-action: var(--status-progress); }
+.status-controls:has([data-status-for] option[value="approved"]:checked) { --status-action: var(--status-approved); }
+.status-controls:has([data-status-for] option[value="done"]:checked) { --status-action: var(--status-done); }
+.status-controls:has([data-status-for] option[value="rejected"]:checked) { --status-action: var(--status-rejected); }
+.status-controls [data-save-status] { background: var(--status-action); }
+.status-controls [data-save-status]:hover { background: color-mix(in srgb, var(--status-action) 88%, black); }
+.status-controls [data-save-status]:focus-visible { outline-color: var(--status-action); }
+#dictionarySubmitButton, #employeeSubmitButton, .dictionary-add-button, #addEmployeeButton { background: var(--module-dictionaries); }
+#dictionarySubmitButton:hover, #employeeSubmitButton:hover, .dictionary-add-button:hover, #addEmployeeButton:hover { background: color-mix(in srgb, var(--module-dictionaries) 88%, black); }
+#dictionaryForm :is(input, select, textarea):focus, #employeeForm :is(input, select, textarea):focus { border-color: var(--module-dictionaries); box-shadow: 0 0 0 3px color-mix(in srgb, var(--module-dictionaries) 14%, transparent); }
+#dictionaryForm input[type="checkbox"], #employeeForm input[type="checkbox"] { accent-color: var(--module-dictionaries); }
+
+.intro.compact.admin-intro { grid-template-columns: minmax(0, 1fr) 72px auto; min-height: 160px; padding: 26px 28px; background: var(--brand-deep); border: 0; border-radius: 0; gap: 28px; }
+.admin-intro .admin-intro-copy { min-width: 0; }
+.admin-intro .admin-intro-eyebrow { margin: 0 0 8px; color: #a7e7cb; font-size: 10px; font-weight: 600; text-transform: uppercase; }
+.admin-intro .admin-intro-copy h1 { color: white; font-size: 26px; line-height: 1.25; }
+.admin-intro #adminSectionCaption { margin: 10px 0 0; color: #cee3d9; font-size: 13px; font-weight: 400; }
+.admin-header-symbol { position: relative; display: grid; place-items: center; width: 66px; height: 66px; color: #a7e7cb; border: 1px solid #ffffff33; border-radius: 8px; }
+.admin-header-symbol > svg { width: 33px; height: 33px; stroke-width: 1.4; }
+.admin-header-symbol > span { position: absolute; right: -10px; bottom: -8px; display: grid; place-items: center; width: 30px; height: 30px; background: #a7e7cb; color: var(--brand-deep); border: 3px solid var(--brand-deep); border-radius: 6px; }
+.admin-header-symbol > span svg { width: 17px; height: 17px; }
+.admin-intro #logoutButton { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: white; background: #ffffff0d; border-color: #ffffff40; }
+.admin-intro #logoutButton:hover { background: #ffffff1f; border-color: #ffffff80; }
+.admin-intro #logoutButton svg { width: 16px; height: 16px; flex: 0 0 16px; }
+@media (max-width: 900px) {
+  .intro.compact.admin-intro { grid-template-columns: minmax(0, 1fr) auto; gap: 18px; }
+  .admin-header-symbol { display: none; }
+}
+.admin-utility { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 0 0 20px; margin-bottom: 24px; border-bottom: 1px solid var(--line); }
+.admin-utility h1 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.4; }
+.admin-utility #logoutButton { display: inline-flex; align-items: center; gap: 8px; }
+.admin-utility #logoutButton svg { width: 16px; height: 16px; }
 .status { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .status svg { width: 14px; height: 14px; flex: 0 0 14px; }
 .request-expanded .details, .employee-expanded .details { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
@@ -578,10 +680,13 @@ body:has(.system-nav-button.active) .portal-navigation a[href="/admin.html"] { b
 @media (max-width: 760px) {
   #requestLoginForm { margin: 36px auto 0; padding: 22px 0 0; }
   #requestLoginForm h1 { font-size: 26px; }
+  .intro.compact.admin-intro { padding: 20px 18px; min-height: 142px; gap: 14px; }
+  .admin-intro .admin-intro-copy h1 { font-size: 22px; overflow-wrap: anywhere; }
+  .admin-intro .admin-intro-eyebrow { font-size: 9px; }
   .request-form-body .request-intro { grid-template-columns: minmax(0, 1fr) 90px; min-height: 210px; gap: 18px; padding: 28px 0; }
   .request-form-body .request-intro h1 { font-size: 28px; }
   .request-intro .request-intro-eyebrow + h1 + p { font-size: 13px; }
-  .request-header-art { width: 90px; height: 136px; }
+  .request-header-art { width: 90px; height: 136px; transform: scale(.75); }
   .header-sheet { width: 78px; height: 112px; padding: 14px; gap: 8px; }
   .header-sheet-main { left: 0; top: 8px; }
   .header-sheet-back { right: 0; top: 0; }

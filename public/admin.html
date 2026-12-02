@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Портал администратора</title>
     <link rel="stylesheet" href="/styles.css?v=system-users-nav-20261024" />
-    <link rel="stylesheet" href="/workspace.css?v=20261203f" />
+    <link rel="stylesheet" href="/workspace.css?v=header-texture-20261203" />
   </head>
   <body>
     <header class="topbar">
@@ -28,19 +28,9 @@
     </header>
 
     <main class="page">
-      <section class="intro compact">
-        <div class="admin-intro-copy">
-          <h1>Портал администратора</h1>
-          <p>Заявки, сотрудники и корпоративные доступы в одном пространстве.</p>
-        </div>
-        <div class="admin-hero-graphic" aria-hidden="true">
-          <span class="hero-node node-users"><i data-lucide="users-round"></i></span>
-          <span class="hero-node node-shield"><i data-lucide="shield-check"></i></span>
-          <span class="hero-node node-database"><i data-lucide="database"></i></span>
-          <span class="hero-connector connector-one"></span>
-          <span class="hero-connector connector-two"></span>
-        </div>
-        <button id="logoutButton" class="secondary hidden" type="button">Выйти</button>
+      <section class="admin-utility">
+        <h1 id="adminSectionCaption">Обзор</h1>
+        <button id="logoutButton" class="secondary hidden" type="button"><i data-lucide="log-out" aria-hidden="true"></i>Выйти</button>
       </section>
 
       <form id="loginForm" class="panel narrow">
@@ -429,6 +419,6 @@
     <div id="requestToastRegion" class="toast-region" aria-live="polite" aria-atomic="false"></div>
 
     <script src="/vendor/lucide.min.js?v=20261203"></script>
-    <script src="/admin.js?v=layout-polish-20261203"></script>
+    <script src="/admin.js?v=header-texture-20261203"></script>
   </body>
 </html>

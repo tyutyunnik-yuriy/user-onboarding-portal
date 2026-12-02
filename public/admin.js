@@ -1334,6 +1334,9 @@ function escapeHtml(value) {
 
 function setActiveTab(name) {
   const primaryTab = name === "employees" ? "dictionaries" : name;
+  document.querySelector("#adminSectionCaption").textContent = {
+    overview: "Обзор", requests: "Заявки", dictionaries: "Справочники", employees: "Справочники / Сотрудники", "portal-users": "Система / Пользователи"
+  }[name] || "Обзор";
   tabButtons.forEach((button) => button.classList.toggle("active", button.dataset.tab === primaryTab));
   tabPanels.forEach((panel) => {
     if (panel === dictionariesTab) {
