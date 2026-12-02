@@ -166,6 +166,12 @@ legend { font-size: 12px; font-weight: 600; }
 .request-comment-group textarea { background: white; min-height: 100px; }
 .systems-picker { background: #eef5f0; border-color: #dce8df; padding: 18px; }
 .request-submit-actions { padding-top: 20px; border-top: 1px solid var(--line); margin-top: 10px; }
+#requestForm { --submit-color: #168464; }
+#requestForm:has(input[name="requestType"][value="offboarding"]:checked) { --submit-color: #bb4277; }
+#requestForm:has(input[name="requestType"][value="permissions"]:checked) { --submit-color: #2174d4; }
+#requestForm .request-submit-actions button[type="submit"] { background: var(--submit-color); }
+#requestForm .request-submit-actions button[type="submit"]:hover { background: color-mix(in srgb, var(--submit-color) 88%, #000); }
+#requestForm .request-submit-actions button[type="submit"]:focus-visible { outline-color: var(--submit-color); }
 .request-confirmation-dialog { border-radius: 8px; box-shadow: 0 24px 100px #17231e30; }
 .request-confirmation-summary > div { background: #f6f8f6; border-color: var(--line); }
 .portal-user-row, .portal-role-description { background: #f5f8f5; border-color: var(--line); }
