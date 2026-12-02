@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Сервис заявок</title>
     <link rel="stylesheet" href="/styles.css?v=portal-users-20261024" />
-    <link rel="stylesheet" href="/workspace.css?v=request-header-20261203" />
+    <link rel="stylesheet" href="/workspace.css?v=emerald-header-20261203" />
   </head>
   <body class="request-form-body">
     <main class="page request-page">
@@ -22,12 +22,16 @@
       </div>
       <div id="requestWorkspace" class="hidden">
       <section class="intro request-intro">
-        <div>
+        <div class="request-intro-copy">
           <p class="request-intro-eyebrow">Сервис заявок</p>
           <h1>Новая заявка</h1>
           <p>Выберите тип заявки и заполните обязательные поля.</p>
         </div>
-        <span class="request-intro-icon" aria-hidden="true"><i data-lucide="file-plus-2"></i></span>
+        <div class="request-header-art" aria-hidden="true">
+          <div class="header-sheet header-sheet-back"><i data-lucide="shield-check"></i><span></span><span></span></div>
+          <div class="header-sheet header-sheet-main"><i data-lucide="file-text"></i><span></span><span></span><span></span><span></span></div>
+          <div class="header-sheet-check"><i data-lucide="check"></i></div>
+        </div>
       </section>
 
       <form id="requestForm" class="panel request-form-panel">
