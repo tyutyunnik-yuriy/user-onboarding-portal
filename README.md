@@ -81,36 +81,40 @@
 ./bin/install-deps
 ```
 
-### 2. Поднять PostgreSQL
+### 2. Настроить PostgreSQL
+
+Рекомендуемый безопасный запуск, включая миграции и отдельную runtime-роль, описан ниже в разделе Docker Compose. Не используйте учетную запись `hr_app` для приложения. Для запуска без Docker после установки зависимостей подготовьте базу отдельным процессом:
 
 ```bash
-./bin/start-postgres
+export PGHOST=127.0.0.1 PGPORT=5432 PGDATABASE=hr_requests PGUSER=hr_app
+read -rs 'PGPASSWORD?Database admin password: '; export PGPASSWORD
+read -rs 'RUNTIME_DB_PASSWORD?Runtime password (generated independently): '; export RUNTIME_DB_PASSWORD
+node scripts/setup-runtime-db.js
 ```
 
-### 3. Задать строку подключения
+### 3. Переключиться на runtime-роль
 
 ```bash
-export DATABASE_URL=postgres://hr_app:hr_app_password@localhost:5432/hr_requests
+unset DATABASE_URL POSTGRES_PASSWORD
+export PGUSER=hr_portal_runtime PGPASSWORD="$RUNTIME_DB_PASSWORD"
+unset RUNTIME_DB_PASSWORD
 ```
 
-### 4. Создать таблицы
-
-```bash
-./bin/setup-db
-```
-
-Команда также добавляет стартовые справочники и несколько тестовых сотрудников, чтобы заявка на увольнение сразу могла подтянуть сотрудника из базы.
+Схему применяет только `setup-runtime-db.js` с административными правами. Существующая схема также добавляет тестовые данные и выполняет backfill; перед миграцией нужна резервная копия.
 
 ### 5. При необходимости перенести старые JSON-данные
 
 ```bash
-node scripts/migrate-json-to-postgres.js
+# Выполняется отдельно с административными credentials, не в runtime-процессе:
+# node scripts/migrate-json-to-postgres.js
 ```
 
 ### 6. Запустить приложение
 
 ```bash
-./bin/start
+export ADMIN_USER=admin
+read -rs 'ADMIN_PASSWORD?Portal admin password: '; export ADMIN_PASSWORD
+node scripts/bootstrap-runtime.js
 ```
 
 После запуска:
@@ -118,7 +122,7 @@ node scripts/migrate-json-to-postgres.js
 - форма заявки без административного меню: http://localhost:3002/
 - портал администратора: http://localhost:3002/admin.html
 - логин администратора: `admin`
-- пароль администратора локально: `admin123`
+- пароль администратора: заданный вами `ADMIN_PASSWORD`
 
 На реальном сервере обязательно задайте свои значения:
 
@@ -172,21 +176,50 @@ TEST_BASE_URL=http://127.0.0.1:3011 pnpm test:roles
 
 ## Запуск через Docker Compose
 
-После установки Docker Desktop можно поднять базу и приложение вместе:
+После установки Docker Desktop настройте секреты. Существующий `.env` не перезаписывайте. Для новой установки:
 
 ```bash
-cp .env.example .env
-# Замените ADMIN_PASSWORD в .env
-ADMIN_USER=admin ADMIN_PASSWORD='replace-with-a-long-random-password' docker compose up -d --build
+test -e .env || cp .env.example .env
+chmod 600 .env
+openssl rand -hex 32
 ```
 
-Приложение само дождется PostgreSQL, применит схему базы и запустится на:
+Сохраните сгенерированный пароль в `RUNTIME_DB_PASSWORD` внутри `.env`; отдельно задайте сильный `ADMIN_PASSWORD`. Не используйте один пароль для разных ролей. `RUNTIME_DB_PASSWORD` обязателен, минимум 32 байта. `POSTGRES_PASSWORD` должен соответствовать существующему паролю `hr_app`; значение по умолчанию сохранено только для совместимости. Изменение этой переменной не меняет пароль в существующем PostgreSQL volume.
+
+Первый запуск и каждое обновление (те же команды подходят существующей базе):
+
+```bash
+docker compose build app migrate
+docker compose up -d postgres
+docker compose exec -T postgres pg_dump -U hr_app -d hr_requests > backup.sql
+docker compose stop app
+docker compose run --rm migrate
+docker compose up -d
+docker compose ps -a
+```
+
+`migrate` использует `PGUSER=hr_app` и административный пароль, сначала применяет `db/schema.sql`, затем создает/обновляет `hr_portal_runtime` в одной транзакции. При `up` приложение также ожидает успешного завершения migrator. Повторный запуск migrator допустим, но схема включает backfill и seed-операции, поэтому миграции выполняйте в окне обслуживания. Обычный `docker compose restart app` схему не применяет.
+
+`app` получает только `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER=hr_portal_runtime`, `PGPASSWORD` и настройки приложения, но не административный пароль. Его bootstrap проверяет подключение и атрибуты роли, не выполняя DDL. Приложение доступно на:
 
 - http://localhost:3002/
 - http://localhost:3002/admin.html
 
-Для живой публикации поверх этого обычно ставится reverse proxy с HTTPS: например Nginx или Caddy.
-Если proxy передает `X-Forwarded-For` и `X-Forwarded-Proto`, установите `TRUST_PROXY=true`.
+### Безопасность инфраструктуры
+
+Роль `hr_portal_runtime` не является superuser, не создает базы/роли/схемы, не владеет объектами и не получает членство в других ролях. Разрешены SELECT/INSERT/UPDATE/DELETE только для `employees`, `requests`, `request_history`, `dictionary_items`, `portal_users`. Для `audit_logs`, если таблица существует, разрешены только SELECT/INSERT; append-only trigger из схемы остается дополнительной защитой. USAGE/SELECT выдаются только последовательностям этих таблиц. Новые таблицы не получают автоматических runtime-grants: обновляйте provisioning явно. JS provisioning соответствует политике `db/setup-runtime-role.sql`, но создает отдельную login-роль `hr_portal_runtime`, без использования групповой роли `portal_runtime`.
+
+Provisioning отзывает CREATE у PUBLIC в `public`, а также CREATE/TEMPORARY у PUBLIC на базе. Это ограничивает и другие неадминистративные подключения к этой базе. Существующие административная роль `hr_app`, ее пароль и volume `postgres_data` сохраняются. Никогда не используйте `docker compose down -v` или `docker volume rm` для обновления. Не меняйте имя Compose-проекта: оно определяет существующий volume.
+
+Контейнеры app/migrate работают как `node`, без Linux capabilities, с `no-new-privileges`, read-only root filesystem, временным `/tmp`, лимитами CPU/RAM/PID. PostgreSQL сохраняет штатные права для записи volume. Миграционные credentials доступны только migrator и PostgreSQL; оператор Docker все равно имеет доступ к секретам контейнеров. Не публикуйте `.env`, вывод `docker compose config` или `docker inspect`. Используйте отдельный secret manager для промышленной инфраструктуры.
+
+По умолчанию HTTP и PostgreSQL опубликованы только на `127.0.0.1`. Если доступ к PostgreSQL с хоста не нужен, удалите `ports` у postgres в локальном Compose override; соединение app через Docker-сеть продолжит работать.
+
+Для внешнего развертывания HTTPS обязателен: установите Nginx/Caddy с действительным сертификатом перед приложением. При proxy на хосте оставьте `APP_BIND_ADDRESS=127.0.0.1`; не открывайте порт 3002 наружу. Включайте `TRUST_PROXY=true` только за доверенным proxy, который перезаписывает `X-Forwarded-For` и `X-Forwarded-Proto`, и блокируйте прямой обход proxy. PostgreSQL не публикуйте наружу. Для локального `http://localhost:3002` TLS не требуется. Автоматический TLS-profile в этот Compose не включен.
+
+Теги образов `node:24-alpine` и `postgres:16` сохранены; digest не закреплен, поскольку локальный Docker daemon недоступен в среде проверки. Для production закрепите проверенные digest и обновляйте их после тестирования.
+
+### Проверка запуска
 
 Проверка готовности приложения:
 

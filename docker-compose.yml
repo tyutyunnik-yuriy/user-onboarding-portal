@@ -5,19 +5,33 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     environment:
-      DATABASE_URL: postgres://hr_app:hr_app_password@postgres:5432/hr_requests
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: hr_requests
+      PGUSER: hr_portal_runtime
+      PGPASSWORD: ${RUNTIME_DB_PASSWORD:?Set RUNTIME_DB_PASSWORD in .env}
       NODE_ENV: ${NODE_ENV:-production}
       HOST: 0.0.0.0
       PORT: 3002
       ADMIN_USER: ${ADMIN_USER:-admin}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-change-me-before-publication}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_ADMIN_CHAT_ID: ${TELEGRAM_ADMIN_CHAT_ID:-}
       TRUST_PROXY: ${TRUST_PROXY:-false}
     ports:
       - "${APP_BIND_ADDRESS:-127.0.0.1}:3002:3002"
-    command: sh -c "node scripts/wait-for-postgres.js && node scripts/apply-postgres-schema.js && node server.js"
+    user: node
+    init: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs: [/tmp:rw,noexec,nosuid,size=64m]
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 128
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
       interval: 10s
@@ -25,13 +39,36 @@ services:
       retries: 5
       start_period: 15s
 
+  migrate:
+    build: .
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: hr_requests
+      PGUSER: hr_app
+      PGPASSWORD: ${POSTGRES_PASSWORD:-hr_app_password}
+      RUNTIME_DB_PASSWORD: ${RUNTIME_DB_PASSWORD:?Set RUNTIME_DB_PASSWORD in .env}
+    command: [node, scripts/setup-runtime-db.js]
+    user: node
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs: [/tmp:rw,noexec,nosuid,size=64m]
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 64
+
   postgres:
     image: postgres:16
     restart: unless-stopped
     environment:
       POSTGRES_DB: hr_requests
       POSTGRES_USER: hr_app
-      POSTGRES_PASSWORD: hr_app_password
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hr_app_password}
     ports:
       - "${POSTGRES_BIND_ADDRESS:-127.0.0.1}:5432:5432"
     volumes:

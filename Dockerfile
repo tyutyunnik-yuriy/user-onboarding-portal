@@ -5,11 +5,13 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml ./
 RUN corepack enable && pnpm install --prod --frozen-lockfile
 
-COPY . .
+COPY --chown=node:node . .
 
 ENV HOST=0.0.0.0
 ENV PORT=3002
 
 EXPOSE 3002
 
-CMD ["node", "server.js"]
+USER node
+
+CMD ["node", "scripts/bootstrap-runtime.js"]
