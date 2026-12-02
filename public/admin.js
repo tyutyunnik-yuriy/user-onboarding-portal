@@ -273,8 +273,10 @@ function renderPortalUsers() {
                   <label>Права<select name="role">${["viewer", "requester", "admin"].map((role) => `<option value="${role}" ${user.role === role ? "selected" : ""}>${portalRoleLabel(role)}</option>`).join("")}</select></label>
                   <label>Telegram User ID<input name="telegramUserId" inputmode="numeric" pattern="[1-9][0-9]*" value="${escapeHtml(user.telegramUserId || "")}" /></label>
                   <label>Статус<select name="status"><option value="active">Активен</option><option value="disabled" ${user.status === "disabled" ? "selected" : ""}>Отключён</option></select></label>
-                  <button type="submit"><i data-lucide="check" aria-hidden="true"></i>Сохранить</button>
-                  <button class="secondary" type="button" data-portal-toggle="${escapeHtml(user.id)}"><i data-lucide="${user.status === "disabled" ? "rotate-ccw" : "user-round-x"}" aria-hidden="true"></i>${user.status === "disabled" ? "Восстановить" : "Отключить"}</button>
+                  <div class="portal-user-actions">
+                    <button type="submit"><i data-lucide="check" aria-hidden="true"></i>Сохранить</button>
+                    <button class="secondary" type="button" data-portal-toggle="${escapeHtml(user.id)}"><i data-lucide="${user.status === "disabled" ? "rotate-ccw" : "user-round-x"}" aria-hidden="true"></i>${user.status === "disabled" ? "Восстановить" : "Отключить"}</button>
+                  </div>
                 </form>
               </details>`}
               ${user.source === "environment" ? '<small>Системная учётная запись</small>' : ""}
@@ -378,7 +380,8 @@ function stopRequestPolling() {
 }
 
 async function loadRequests({ notifyNew = false } = {}) {
-  const result = await api("/api/requests");
+  const [result, employeeResult] = await Promise.all([api("/api/requests"), api("/api/admin/users")]);
+  employees = employeeResult.users;
   const newRequests = requestsInitialized ? result.requests.filter((item) => !knownRequestIds.has(item.id)) : [];
   requests = result.requests;
   knownRequestIds = new Set(requests.map((item) => item.id));
@@ -461,6 +464,7 @@ function chartBuckets(period) {
 }
 
 function renderDashboard() {
+  renderOperationsSummary();
   document.querySelector("#metricTotal").textContent = requests.length;
   document.querySelector("#allTimeHired").textContent = requests.filter(
     (item) => item.requestType === "onboarding" && item.status === "done"
@@ -476,8 +480,8 @@ function renderDashboard() {
 
   const buckets = chartBuckets(dashboardPeriod).map((bucket) => {
     const completed = requests.filter((item) => {
-      const createdAt = new Date(item.createdAt);
-      return item.status === "done" && !Number.isNaN(createdAt.getTime()) && createdAt >= bucket.start && createdAt < bucket.end;
+      const eventAt = window.DashboardModel.eventDate(item);
+      return item.status === "done" && !Number.isNaN(eventAt.getTime()) && eventAt >= bucket.start && eventAt < bucket.end;
     });
     return {
       ...bucket,
@@ -506,6 +510,24 @@ function renderDashboard() {
   const dismissedInPeriod = buckets.reduce((sum, bucket) => sum + bucket.dismissed, 0);
   requestChart.setAttribute("aria-label", `За выбранный период принято: ${hiredInPeriod}. Уволено: ${dismissedInPeriod}`);
   renderWorkforceCharts();
+}
+
+function renderOperationsSummary() {
+  const summary = window.DashboardModel.summarize(requests);
+  const rows = (entries, counts) => entries.map(([key, label]) => `<div class="report-count-row report-${key}"><span>${label}</span><strong>${counts[key]}</strong><span class="report-count-track"><i data-chart-width="${requests.length ? counts[key] / requests.length * 100 : 0}"></i></span></div>`).join("");
+  const types = document.querySelector("#requestTypeBreakdown");
+  types.innerHTML = rows([["onboarding", "Подключение"], ["offboarding", "Увольнение"], ["permissions", "Изменение прав"]], summary.types);
+  const statuses = document.querySelector("#requestStatusBreakdown");
+  statuses.innerHTML = rows([["new", "Новые"], ["in_progress", "В работе"], ["approved", "Согласованы"], ["done", "Выполнены"], ["rejected", "Отклонены"]], summary.statuses);
+  applyChartDimensions(types);
+  applyChartDimensions(statuses);
+  document.querySelector("#requestQueueSummary").innerHTML = [
+    ["Всего открытых", summary.open],
+    ["Открыты 7 дней и дольше", summary.olderThan7Days],
+    ["Возраст старейшей", summary.oldestDays === null ? "—" : `${summary.oldestDays} дн.`],
+    ["Медиана выполнения", summary.medianHours === null ? "—" : `${summary.medianHours.toLocaleString("ru-RU", { maximumFractionDigits: 1 })} ч`]
+  ].map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("");
+  document.querySelector("#dashboardUpdated").textContent = `Обновлено ${new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}`;
 }
 
 function completedByBusinessUnit(requestType) {
@@ -1103,13 +1125,13 @@ function renderDictionaryDependencyMap() {
 
   const overview = `
     <div class="dependency-overview" aria-label="Схема зависимостей справочников">
-      <button type="button" data-open-dictionary="subdivisions" aria-label="Открыть справочник Бизнес-юниты"><i data-lucide="building-2" aria-hidden="true"></i><strong>${businessUnits.length}</strong> бизнес-юнитов<i class="dependency-open-icon" data-lucide="arrow-up-right" aria-hidden="true"></i></button>
+      <button type="button" data-open-dictionary="subdivisions" aria-label="Открыть справочник Бизнес-юниты"><i data-lucide="building-2" aria-hidden="true"></i><span><strong>${businessUnits.length}</strong> бизнес-юнитов</span><i class="dependency-open-icon" data-lucide="arrow-up-right" aria-hidden="true"></i></button>
       <i data-lucide="arrow-right" aria-hidden="true"></i>
-      <button type="button" data-open-dictionary="departments" aria-label="Открыть справочник Отделы"><i data-lucide="network" aria-hidden="true"></i><strong>${activeDepartments.length}</strong> отделов<i class="dependency-open-icon" data-lucide="arrow-up-right" aria-hidden="true"></i></button>
+      <button type="button" data-open-dictionary="departments" aria-label="Открыть справочник Отделы"><i data-lucide="network" aria-hidden="true"></i><span><strong>${activeDepartments.length}</strong> отделов</span><i class="dependency-open-icon" data-lucide="arrow-up-right" aria-hidden="true"></i></button>
       <i data-lucide="arrow-right" aria-hidden="true"></i>
-      <button type="button" data-open-dictionary="positions" aria-label="Открыть справочник Должности"><i data-lucide="briefcase-business" aria-hidden="true"></i><strong>${activePositions.length}</strong> должностей<i class="dependency-open-icon" data-lucide="arrow-up-right" aria-hidden="true"></i></button>
-      <button class="dependency-branch" type="button" data-open-dictionary="managers" aria-label="Открыть справочник Руководители"><i data-lucide="user-round-cog" aria-hidden="true"></i><strong>${activeManagers.length}</strong> руководителей<i class="dependency-open-icon" data-lucide="arrow-up-right" aria-hidden="true"></i></button>
-      <button class="dependency-branch" type="button" data-open-dictionary="systems" aria-label="Открыть справочник Системы"><i data-lucide="monitor-cog" aria-hidden="true"></i><strong>${activeSystems.length}</strong> систем<i class="dependency-open-icon" data-lucide="arrow-up-right" aria-hidden="true"></i></button>
+      <button type="button" data-open-dictionary="positions" aria-label="Открыть справочник Должности"><i data-lucide="briefcase-business" aria-hidden="true"></i><span><strong>${activePositions.length}</strong> должностей</span><i class="dependency-open-icon" data-lucide="arrow-up-right" aria-hidden="true"></i></button>
+      <button class="dependency-branch" type="button" data-open-dictionary="managers" aria-label="Открыть справочник Руководители"><i data-lucide="user-round-cog" aria-hidden="true"></i><span><strong>${activeManagers.length}</strong> руководителей</span><i class="dependency-open-icon" data-lucide="arrow-up-right" aria-hidden="true"></i></button>
+      <button class="dependency-branch" type="button" data-open-dictionary="systems" aria-label="Открыть справочник Системы"><i data-lucide="monitor-cog" aria-hidden="true"></i><span><strong>${activeSystems.length}</strong> систем</span><i class="dependency-open-icon" data-lucide="arrow-up-right" aria-hidden="true"></i></button>
     </div>
   `;
 

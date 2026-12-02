@@ -103,6 +103,7 @@ function publicUser(user) {
     middleName: user.middleName,
     fullName: user.fullName,
     email: user.email,
+    phone: user.phone,
     department: user.department,
     subdivision: user.subdivision,
     position: user.position,

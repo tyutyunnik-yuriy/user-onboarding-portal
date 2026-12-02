@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Портал администратора</title>
     <link rel="stylesheet" href="/styles.css?v=system-users-nav-20261024" />
-    <link rel="stylesheet" href="/workspace.css?v=header-texture-20261203" />
+    <link rel="stylesheet" href="/workspace.css?v=dashboard-alignment-final-20261203" />
   </head>
   <body>
     <header class="topbar">
@@ -81,10 +81,19 @@
             </button>
           </div>
 
+          <section class="operations-summary" aria-labelledby="operationsTitle">
+            <div class="operations-heading"><div><p class="eyebrow">За весь период</p><h2 id="operationsTitle">Заявки и обработка</h2></div><span id="dashboardUpdated" class="meta" role="status"></span></div>
+            <div class="operations-columns">
+              <div><h3><i data-lucide="layers" aria-hidden="true"></i>По типам</h3><div id="requestTypeBreakdown"></div></div>
+              <div><h3><i data-lucide="list-checks" aria-hidden="true"></i>По статусам</h3><div id="requestStatusBreakdown"></div></div>
+              <div><h3><i data-lucide="timer" aria-hidden="true"></i>Открытая очередь</h3><dl id="requestQueueSummary"></dl></div>
+            </div>
+          </section>
+
           <section class="dashboard-chart panel" aria-labelledby="requestChartTitle">
             <div class="chart-heading">
               <div>
-                <p class="eyebrow">Динамика</p>
+                <p class="eyebrow">Выполненные заявки · по дате приёма / увольнения</p>
                 <h2 id="requestChartTitle">Динамика приёма и увольнения</h2>
               </div>
               <div class="chart-heading-actions">
@@ -419,6 +428,7 @@
     <div id="requestToastRegion" class="toast-region" aria-live="polite" aria-atomic="false"></div>
 
     <script src="/vendor/lucide.min.js?v=20261203"></script>
-    <script src="/admin.js?v=header-texture-20261203"></script>
+    <script src="/dashboard-model.js?v=20261203"></script>
+    <script src="/admin.js?v=dashboard-alignment-20261203"></script>
   </body>
 </html>

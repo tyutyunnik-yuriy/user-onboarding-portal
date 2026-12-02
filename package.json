@@ -11,6 +11,7 @@
     "test:security": "node scripts/test-security.js",
     "test:security-unit": "node scripts/test-security-unit.js",
     "test:workflows": "node scripts/test-request-workflows.js",
+    "test:dashboard": "node scripts/test-dashboard.js",
     "check": "node scripts/check-project.js",
     "db:schema": "node scripts/apply-postgres-schema.js",
     "db:migrate": "node scripts/migrate-json-to-postgres.js",

@@ -121,6 +121,10 @@ async function main() {
   assert.deepEqual(repeated.item.history, history);
   const employees = (await expect("/api/admin/users", admin, "GET", undefined, 200)).users;
   assert.equal(employees.filter((entry) => entry.email === payload.email).length, 1);
+  const searchableEmployees = (await expect("/api/users", admin, "GET", undefined, 200)).users;
+  assert.equal(searchableEmployees.find((entry) => entry.email === payload.email).phone.replace(/\D/g, ""), payload.phone.replace(/\D/g, ""));
+  assert.ok(searchableEmployees.some((entry) => entry.status === "dismissed"));
+  assert.doesNotMatch(JSON.stringify(searchableEmployees), /passwordHash|passwordSalt|telegramChatId|telegramUserId/);
 
   await expect(`/api/admin/portal-users/${accounts.viewer.id}`, admin, "PATCH", { status: "disabled" }, 200);
   await expect("/api/requests", accounts.viewer.session, "GET", undefined, 401);
