@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Портал администратора</title>
     <link rel="stylesheet" href="/styles.css?v=system-users-nav-20261024" />
-    <link rel="stylesheet" href="/workspace.css?v=20261202b" />
+    <link rel="stylesheet" href="/workspace.css?v=20261203" />
   </head>
   <body>
     <header class="topbar">
@@ -202,15 +202,17 @@
               </label>
               <label>
                 <span>Пароль *</span>
-                <input name="password" type="password" autocomplete="new-password" minlength="10" required />
+                <input name="password" type="password" autocomplete="new-password" minlength="15" maxlength="128" required />
               </label>
               <label>
                 <span>Права *</span>
                 <select name="role" required>
                   <option value="viewer">Только просмотр</option>
+                  <option value="requester">Подача заявок</option>
                   <option value="admin">Администратор</option>
                 </select>
               </label>
+              <label>Telegram User ID<input name="telegramUserId" inputmode="numeric" pattern="[1-9][0-9]*" /></label>
               <div class="portal-role-description" data-role-description>
                 <i data-lucide="eye" aria-hidden="true"></i>
                 <span>Может просматривать заявки, сотрудников и справочники без права изменения.</span>
@@ -227,6 +229,8 @@
                 </div>
               </div>
               <div id="portalUsersList" class="portal-users-list"></div>
+              <h3>Журнал аудита</h3>
+              <ul id="auditEventsList" aria-live="polite"></ul>
             </section>
           </div>
         </section>
@@ -260,6 +264,7 @@
                   <span>Telegram chat ID</span>
                   <input name="telegramChatId" inputmode="numeric" />
                 </label>
+                <label>Telegram User ID<input name="telegramUserId" inputmode="numeric" pattern="[1-9][0-9]*" /></label>
                 <label>
                   <span id="employeeSubdivisionLabel">Бизнес-юнит</span>
                   <select name="subdivision" data-employee-dictionary="subdivisions">
@@ -423,7 +428,7 @@
 
     <div id="requestToastRegion" class="toast-region" aria-live="polite" aria-atomic="false"></div>
 
-    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
-    <script src="/admin.js?v=system-users-nav-20261024"></script>
+    <script src="/vendor/lucide.min.js?v=20261203"></script>
+    <script src="/admin.js?v=20261203"></script>
   </body>
 </html>

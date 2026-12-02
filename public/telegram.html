@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Telegram-заявки</title>
     <link rel="stylesheet" href="/styles.css?v=request-confirmation-20261024b" />
-    <link rel="stylesheet" href="/workspace.css?v=20261202b" />
+    <link rel="stylesheet" href="/workspace.css?v=20261203" />
   </head>
   <body>
     <header class="topbar">
@@ -25,7 +25,8 @@
           <p class="eyebrow">Telegram</p>
           <h1>Прием заявок через бота</h1>
         </div>
-        <p>Бот принимает заявки на подключение и увольнение, проверяет обязательные поля и сохраняет их в общий список администратора.</p>
+        <p>Для подачи заявки в Telegram WebView войдите в обычную учётную запись с ролью «Администратор» или «Подача заявок». Для бота администратор должен отдельно привязать положительный Telegram User ID к учётной записи.</p>
+        <a href="/">Войти и подать заявку</a>
       </section>
 
       <section class="panel">
@@ -56,5 +57,7 @@
         <pre><code>TELEGRAM_BOT_TOKEN=123:abc TELEGRAM_ADMIN_CHAT_ID=123456 node server.js</code></pre>
       </section>
     </main>
+    <script src="/vendor/lucide.min.js?v=20261203"></script>
+    <script>window.lucide?.createIcons();</script>
   </body>
 </html>

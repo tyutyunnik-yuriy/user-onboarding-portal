@@ -92,6 +92,7 @@ let requests = [];
 let employees = [];
 let portalUsers = [];
 let currentPortalUser = null;
+let csrfToken = "";
 let dictionaries = { departments: [], positions: [], subdivisions: [], managers: [], accessLevels: [], systems: [] };
 let requestPage = 1;
 let expandedRequestId = "";
@@ -196,10 +197,13 @@ function matchesSearch(text, query) {
 }
 
 async function api(path, options = {}) {
+  const mutation = !["GET", "HEAD", "OPTIONS"].includes((options.method || "GET").toUpperCase());
   const response = await fetch(path, {
     ...options,
+    credentials: "same-origin",
     headers: {
       "Content-Type": "application/json",
+      ...(mutation && path !== "/api/login" ? { "X-CSRF-Token": csrfToken } : {}),
       ...(options.headers || {})
     }
   });
@@ -216,10 +220,16 @@ async function api(path, options = {}) {
 
 async function checkAuth() {
   const result = await api("/api/me");
-  if (result.authenticated) showAdmin(result.user);
+  csrfToken = result.csrfToken || "";
+  if (result.user) await showAdmin(result.user);
 }
 
 async function showAdmin(user) {
+  if (!["admin", "viewer"].includes(user?.role)) {
+    loginMessage.textContent = "Эта роль не имеет доступа к порталу. Откройте страницу подачи заявки.";
+    logoutButton.classList.remove("hidden");
+    return;
+  }
   currentPortalUser = user;
   document.body.classList.toggle("viewer-mode", user?.role === "viewer");
   setActiveTab("overview");
@@ -237,6 +247,12 @@ async function loadPortalUsers() {
   const result = await api("/api/admin/portal-users");
   portalUsers = result.users || [];
   renderPortalUsers();
+  try {
+    const audit = await api("/api/admin/audit-events");
+    document.querySelector("#auditEventsList").innerHTML = (audit.events || audit.auditEvents || []).map((event) => `<li>${escapeHtml(JSON.stringify(event))}</li>`).join("") || "<li>Событий пока нет</li>";
+  } catch (error) {
+    document.querySelector("#auditEventsList").textContent = error.message;
+  }
 }
 
 function renderPortalUsers() {
@@ -246,8 +262,16 @@ function renderPortalUsers() {
           (user) => `
             <article class="portal-user-row">
               <span class="portal-user-icon"><i data-lucide="${user.role === "admin" ? "shield-check" : "eye"}" aria-hidden="true"></i></span>
-              <div><strong>${escapeHtml(user.username)}</strong><span>${user.role === "admin" ? "Администратор" : "Только просмотр"}</span></div>
-              <span class="portal-user-role role-${user.role}">${user.role === "admin" ? "Полный доступ" : "Просмотр"}</span>
+              <div><strong>${escapeHtml(user.username)}</strong><span>${escapeHtml(portalRoleLabel(user.role))} · ${user.status === "disabled" ? "Отключён" : "Активен"}</span></div>
+              <details><summary aria-label="Редактировать ${escapeHtml(user.username)}">Редактировать</summary>
+                <form data-portal-edit="${escapeHtml(user.id)}">
+                  <label>Права<select name="role">${["viewer", "requester", "admin"].map((role) => `<option value="${role}" ${user.role === role ? "selected" : ""}>${portalRoleLabel(role)}</option>`).join("")}</select></label>
+                  <label>Telegram User ID<input name="telegramUserId" inputmode="numeric" pattern="[1-9][0-9]*" value="${escapeHtml(user.telegramUserId || "")}" /></label>
+                  <label>Статус<select name="status"><option value="active">Активен</option><option value="disabled" ${user.status === "disabled" ? "selected" : ""}>Отключён</option></select></label>
+                  <button type="submit">Сохранить</button>
+                  <button type="button" data-portal-toggle="${escapeHtml(user.id)}">${user.status === "disabled" ? "Восстановить" : "Отключить"}</button>
+                </form>
+              </details>
               ${user.source === "environment" ? '<small>Системная учётная запись</small>' : ""}
             </article>
           `
@@ -257,10 +281,43 @@ function renderPortalUsers() {
   window.lucide?.createIcons();
 }
 
+function portalRoleLabel(role) {
+  return { admin: "Администратор", requester: "Подача заявок", viewer: "Только просмотр" }[role] || "Неизвестная роль";
+}
+
+async function savePortalUser(editForm, toggle = false) {
+  if (!editForm.reportValidity()) return;
+  const payload = Object.fromEntries(new FormData(editForm));
+  if (toggle) {
+    const user = portalUsers.find((item) => String(item.id) === editForm.dataset.portalEdit);
+    payload.status = user?.status === "disabled" ? "active" : "disabled";
+  }
+  try {
+    await api(`/api/admin/portal-users/${encodeURIComponent(editForm.dataset.portalEdit)}`, { method: "PATCH", body: JSON.stringify(payload) });
+    await loadPortalUsers();
+    portalUserMessage.textContent = "Пользователь сохранён";
+  } catch (error) {
+    portalUserMessage.textContent = error.message;
+  }
+}
+
+portalUsersList.addEventListener("submit", (event) => {
+  const editForm = event.target.closest("[data-portal-edit]");
+  if (!editForm) return;
+  event.preventDefault();
+  savePortalUser(editForm);
+});
+portalUsersList.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-portal-toggle]");
+  if (button) savePortalUser(button.closest("form"), true);
+});
+
 function syncPortalRoleDescription() {
   const admin = portalUserForm.elements.role.value === "admin";
   portalRoleDescription.innerHTML = admin
     ? '<i data-lucide="shield-check" aria-hidden="true"></i><span>Полный доступ, включая изменение данных и создание пользователей портала.</span>'
+    : portalUserForm.elements.role.value === "requester"
+    ? '<i data-lucide="file-plus-2" aria-hidden="true"></i><span>Подача заявок без доступа к административному порталу.</span>'
     : '<i data-lucide="eye" aria-hidden="true"></i><span>Может просматривать заявки, сотрудников и справочники без права изменения.</span>';
   window.lucide?.createIcons();
 }
@@ -1311,6 +1368,7 @@ function fillEmployeeForm(employee) {
   employeeForm.elements.email.value = employee.email;
   employeeForm.elements.phone.value = employee.phone || "";
   employeeForm.elements.telegramChatId.value = employee.telegramChatId || "";
+  employeeForm.elements.telegramUserId.value = employee.telegramUserId || "";
   employeeForm.elements.subdivision.value = employee.subdivision || employee.department || "";
   fillEmployeeDepartmentSelect(employee.department);
   fillEmployeePositionSelect(employee.position);
@@ -1459,6 +1517,7 @@ loginForm.addEventListener("submit", async (event) => {
 
   try {
     const result = await api("/api/login", { method: "POST", body: JSON.stringify(payload) });
+    csrfToken = result.csrfToken || "";
     loginMessage.textContent = "";
     await showAdmin(result.user);
   } catch (error) {
@@ -1467,7 +1526,13 @@ loginForm.addEventListener("submit", async (event) => {
 });
 
 logoutButton.addEventListener("click", async () => {
-  await api("/api/logout", { method: "POST", body: "{}" });
+  try {
+    await api("/api/logout", { method: "POST", body: "{}" });
+  } catch (error) {
+    showStatusToast("Не удалось выйти", error.message, "error");
+    return;
+  }
+  csrfToken = "";
   stopRequestPolling();
   requestsInitialized = false;
   knownRequestIds = new Set();
@@ -1813,4 +1878,4 @@ setupPhoneMasks();
 syncPortalRoleDescription();
 window.lucide?.createIcons();
 syncDictionaryForm();
-checkAuth().catch(() => {});
+checkAuth().catch((error) => { loginMessage.textContent = error.message; });

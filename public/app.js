@@ -28,6 +28,61 @@ const confirmationCancelButtons = [...document.querySelectorAll("[data-confirmat
 let employees = [];
 let dictionaries = { departments: [], positions: [], subdivisions: [], managers: [], accessLevels: [], systems: [] };
 let pendingPayload = null;
+let csrfToken = "";
+const requestLoginForm = document.querySelector("#requestLoginForm");
+const requestWorkspace = document.querySelector("#requestWorkspace");
+const requestLoginMessage = document.querySelector("#requestLoginMessage");
+const requestAccount = document.querySelector(".request-account");
+
+async function sessionApi(path, options = {}) {
+  const mutation = !["GET", "HEAD", "OPTIONS"].includes((options.method || "GET").toUpperCase());
+  const response = await fetch(path, {
+    ...options,
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json", ...(mutation && path !== "/api/login" ? { "X-CSRF-Token": csrfToken } : {}), ...options.headers }
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || result.errors?.join(". ") || "Ошибка запроса");
+  return result;
+}
+
+async function showRequestSession(result) {
+  csrfToken = result.csrfToken || "";
+  const user = result.user;
+  const allowed = user && ["admin", "requester"].includes(user.role);
+  requestWorkspace.classList.toggle("hidden", !allowed);
+  requestLoginForm.classList.toggle("hidden", Boolean(user));
+  requestAccount.classList.toggle("hidden", !user);
+  document.querySelector("#requestUsername").textContent = user?.username || "";
+  requestLoginMessage.textContent = user && !allowed ? "Недостаточно прав для подачи заявок. Доступ только для администратора или роли «Подача заявок»." : "";
+  if (allowed) {
+    await loadEmployees();
+    await loadDictionaries();
+  }
+}
+
+requestLoginForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = requestLoginForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    await showRequestSession(await sessionApi("/api/login", { method: "POST", body: JSON.stringify(Object.fromEntries(new FormData(requestLoginForm))) }));
+    requestLoginForm.reset();
+  } catch (error) {
+    requestLoginMessage.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.querySelector("#requestLogout").addEventListener("click", async () => {
+  try {
+    await sessionApi("/api/logout", { method: "POST", body: "{}" });
+    window.location.reload();
+  } catch (error) {
+    requestLoginMessage.textContent = error.message;
+  }
+});
 
 function initTelegramWebApp() {
   const webApp = window.Telegram?.WebApp;
@@ -317,8 +372,7 @@ function fillPermissionSystems(employee) {
 
 async function loadDictionaries() {
   try {
-    const response = await fetch("/api/dictionaries");
-    const result = await response.json();
+    const result = await sessionApi("/api/dictionaries");
     dictionaries = result.dictionaries || dictionaries;
     mergeManagersFromEmployees();
     fillDictionarySelects();
@@ -334,8 +388,7 @@ async function loadDictionaries() {
 
 async function loadEmployees() {
   try {
-    const response = await fetch("/api/users");
-    const result = await response.json();
+    const result = await sessionApi("/api/users");
     employees = result.users || [];
     renderEmployeeSearchResults("offboarding");
     renderEmployeeSearchResults("permissions");
@@ -527,8 +580,9 @@ form.elements.subdivision.addEventListener("change", () => {
   fillOnboardingSystems();
 });
 
-loadEmployees();
-loadDictionaries();
+sessionApi("/api/me").then(showRequestSession).catch((error) => {
+  requestLoginMessage.textContent = error.message;
+});
 fillOffboardingSystems(null);
 fillPermissionSystems(null);
 setupPhoneMasks();
@@ -670,7 +724,8 @@ async function submitConfirmedRequest() {
   try {
     response = await fetch("/api/requests", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
       body: JSON.stringify(pendingPayload)
     });
     result = await response.json();

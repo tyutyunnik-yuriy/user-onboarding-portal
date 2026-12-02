@@ -5,10 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Сервис заявок</title>
     <link rel="stylesheet" href="/styles.css?v=portal-users-20261024" />
-    <link rel="stylesheet" href="/workspace.css?v=20261202b" />
+    <link rel="stylesheet" href="/workspace.css?v=20261203" />
   </head>
   <body class="request-form-body">
     <main class="page request-page">
+      <form id="requestLoginForm" class="panel">
+        <h1>Вход для подачи заявки</h1>
+        <label>Логин<input name="username" autocomplete="username" required /></label>
+        <label>Пароль<input name="password" type="password" autocomplete="current-password" required /></label>
+        <button type="submit">Войти</button>
+      </form>
+      <p id="requestLoginMessage" role="status" aria-live="polite"></p>
+      <div class="request-account hidden">
+        <span id="requestUsername"></span>
+        <button id="requestLogout" type="button"><i data-lucide="log-out" aria-hidden="true"></i>Выйти</button>
+      </div>
+      <div id="requestWorkspace" class="hidden">
       <section class="intro request-intro">
         <div>
           <h1>Новая заявка</h1>
@@ -185,6 +197,7 @@
           <p id="formMessage" role="status"></p>
         </div>
       </form>
+      </div>
     </main>
 
     <dialog id="requestConfirmationDialog" class="request-confirmation-dialog" aria-labelledby="requestConfirmationTitle">
@@ -207,8 +220,7 @@
       </div>
     </dialog>
 
-    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
-    <script src="/app.js?v=request-confirmation-20261024b"></script>
+    <script src="/vendor/lucide.min.js?v=20261203"></script>
+    <script src="/app.js?v=20261203"></script>
   </body>
 </html>
