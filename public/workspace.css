@@ -397,6 +397,53 @@ input[type="checkbox"], input[type="radio"] { min-height: 17px; width: 17px; hei
   input, select, textarea { font-size: 16px; }
   .toast-region { left: 16px; right: 16px; width: auto; }
 }
+/* The request gate is a focused form, not a decorative dashboard panel. */
+#requestLoginForm {
+  max-width: 400px;
+  margin: 72px auto 0;
+  padding: 24px 0 0;
+  gap: 22px;
+  background: transparent;
+  border: 0;
+  border-top: 3px solid var(--primary);
+  border-radius: 0;
+  box-shadow: none;
+}
+#requestLoginForm h1 {
+  max-width: 360px;
+  margin: 0 0 10px;
+  font-size: 28px;
+  line-height: 1.25;
+  font-weight: 650;
+}
+#requestLoginForm label { gap: 8px; color: #566168; }
+#requestLoginForm input { min-height: 48px; background: #fafcfc; }
+#requestLoginForm input:focus { background: #fff; }
+#requestLoginForm > button { min-height: 46px; margin-top: 4px; }
+#requestLoginMessage {
+  max-width: 400px;
+  margin: 14px auto 0;
+  color: #bb4277;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+#requestLoginMessage:empty { display: none; }
+.request-account #requestUsername { color: #46564f; font-weight: 600; }
+.request-account #requestLogout {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #65716c;
+  background: transparent;
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+.request-account #requestLogout:hover { color: #bb4277; background: #fcecf3; border-color: #edc9d9; }
+.request-account #requestLogout svg { width: 15px; height: 15px; }
+@media (max-width: 760px) {
+  #requestLoginForm { margin: 36px auto 0; padding: 22px 0 0; }
+  #requestLoginForm h1 { font-size: 26px; }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
