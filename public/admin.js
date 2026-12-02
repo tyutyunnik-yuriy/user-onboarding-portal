@@ -249,7 +249,12 @@ async function loadPortalUsers() {
   renderPortalUsers();
   try {
     const audit = await api("/api/admin/audit-events");
-    document.querySelector("#auditEventsList").innerHTML = (audit.events || audit.auditEvents || []).map((event) => `<li>${escapeHtml(JSON.stringify(event))}</li>`).join("") || "<li>Событий пока нет</li>";
+    const actions = { "login.succeeded": "Вход в портал", "login.failed": "Неудачный вход", logout: "Выход", "request.created": "Создана заявка", "employee.created": "Добавлен сотрудник", "employee.updated": "Обновлён сотрудник", "dictionary.created": "Добавлена запись справочника", "dictionary.updated": "Изменён справочник", "portal-user.created": "Создан пользователь", "portal-user.updated": "Изменены права пользователя" };
+    document.querySelector("#auditEventsList").innerHTML = (audit.events || []).map((event) => {
+      const label = actions[event.action] || (event.action.startsWith("request.") ? `Статус заявки: ${statusLabels[event.action.slice(8)] || event.action}` : event.action);
+      const actor = event.actor.includes(":") ? event.actor.split(":").slice(1).join(":") : event.actor;
+      return `<li><time>${escapeHtml(new Date(event.at).toLocaleString("ru-RU"))}</time><strong>${escapeHtml(label)}</strong><span>${escapeHtml(actor)}</span></li>`;
+    }).join("") || "<li>Событий пока нет</li>";
   } catch (error) {
     document.querySelector("#auditEventsList").textContent = error.message;
   }
@@ -263,15 +268,15 @@ function renderPortalUsers() {
             <article class="portal-user-row">
               <span class="portal-user-icon"><i data-lucide="${user.role === "admin" ? "shield-check" : "eye"}" aria-hidden="true"></i></span>
               <div><strong>${escapeHtml(user.username)}</strong><span>${escapeHtml(portalRoleLabel(user.role))} · ${user.status === "disabled" ? "Отключён" : "Активен"}</span></div>
-              <details><summary aria-label="Редактировать ${escapeHtml(user.username)}">Редактировать</summary>
+              ${user.source === "environment" ? '<span class="portal-user-role role-admin">Полный доступ</span>' : `<details><summary aria-label="Редактировать ${escapeHtml(user.username)}">Редактировать</summary>
                 <form data-portal-edit="${escapeHtml(user.id)}">
                   <label>Права<select name="role">${["viewer", "requester", "admin"].map((role) => `<option value="${role}" ${user.role === role ? "selected" : ""}>${portalRoleLabel(role)}</option>`).join("")}</select></label>
                   <label>Telegram User ID<input name="telegramUserId" inputmode="numeric" pattern="[1-9][0-9]*" value="${escapeHtml(user.telegramUserId || "")}" /></label>
                   <label>Статус<select name="status"><option value="active">Активен</option><option value="disabled" ${user.status === "disabled" ? "selected" : ""}>Отключён</option></select></label>
-                  <button type="submit">Сохранить</button>
-                  <button type="button" data-portal-toggle="${escapeHtml(user.id)}">${user.status === "disabled" ? "Восстановить" : "Отключить"}</button>
+                  <button type="submit"><i data-lucide="check" aria-hidden="true"></i>Сохранить</button>
+                  <button class="secondary" type="button" data-portal-toggle="${escapeHtml(user.id)}"><i data-lucide="${user.status === "disabled" ? "rotate-ccw" : "user-round-x"}" aria-hidden="true"></i>${user.status === "disabled" ? "Восстановить" : "Отключить"}</button>
                 </form>
-              </details>
+              </details>`}
               ${user.source === "environment" ? '<small>Системная учётная запись</small>' : ""}
             </article>
           `
@@ -488,14 +493,15 @@ function renderDashboard() {
         <div class="chart-column" aria-label="${escapeHtml(bucket.label)}: принято ${bucket.hired}, уволено ${bucket.dismissed}">
           <span class="chart-values"><b class="hired">${bucket.hired}</b><b class="dismissed">${bucket.dismissed}</b></span>
           <span class="chart-bar-track grouped">
-            <span class="chart-bar hired" style="height: ${bucket.hired ? Math.max(4, (bucket.hired / maximum) * 100) : 0}%"></span>
-            <span class="chart-bar dismissed" style="height: ${bucket.dismissed ? Math.max(4, (bucket.dismissed / maximum) * 100) : 0}%"></span>
+            <span class="chart-bar hired" data-chart-height="${bucket.hired ? Math.max(4, (bucket.hired / maximum) * 100) : 0}"></span>
+            <span class="chart-bar dismissed" data-chart-height="${bucket.dismissed ? Math.max(4, (bucket.dismissed / maximum) * 100) : 0}"></span>
           </span>
           <span class="chart-label">${escapeHtml(bucket.label)}</span>
         </div>
       `
     )
     .join("");
+  applyChartDimensions(requestChart);
   const hiredInPeriod = buckets.reduce((sum, bucket) => sum + bucket.hired, 0);
   const dismissedInPeriod = buckets.reduce((sum, bucket) => sum + bucket.dismissed, 0);
   requestChart.setAttribute("aria-label", `За выбранный период принято: ${hiredInPeriod}. Уволено: ${dismissedInPeriod}`);
@@ -540,12 +546,12 @@ function renderWorkforceCharts() {
       <div class="comparison-bars">
         <div class="comparison-bar-line">
           <span class="comparison-kind">Принято</span>
-          <span class="horizontal-chart-track"><span class="horizontal-chart-bar hired" style="width: ${hiredTotal ? Math.max(4, (hiredTotal / organizationMaximum) * 100) : 0}%"></span></span>
+          <span class="horizontal-chart-track"><span class="horizontal-chart-bar hired" data-chart-width="${hiredTotal ? Math.max(4, (hiredTotal / organizationMaximum) * 100) : 0}"></span></span>
           <strong>${hiredTotal}</strong>
         </div>
         <div class="comparison-bar-line">
           <span class="comparison-kind">Уволено</span>
-          <span class="horizontal-chart-track"><span class="horizontal-chart-bar dismissed" style="width: ${dismissedTotal ? Math.max(4, (dismissedTotal / organizationMaximum) * 100) : 0}%"></span></span>
+          <span class="horizontal-chart-track"><span class="horizontal-chart-bar dismissed" data-chart-width="${dismissedTotal ? Math.max(4, (dismissedTotal / organizationMaximum) * 100) : 0}"></span></span>
           <strong>${dismissedTotal}</strong>
         </div>
       </div>
@@ -563,12 +569,12 @@ function renderWorkforceCharts() {
           <div class="comparison-bars">
             <div class="comparison-bar-line">
               <span class="comparison-kind">Принято</span>
-              <span class="horizontal-chart-track"><span class="horizontal-chart-bar hired" style="width: ${hiredCount ? Math.max(4, (hiredCount / maximum) * 100) : 0}%"></span></span>
+              <span class="horizontal-chart-track"><span class="horizontal-chart-bar hired" data-chart-width="${hiredCount ? Math.max(4, (hiredCount / maximum) * 100) : 0}"></span></span>
               <strong>${hiredCount}</strong>
             </div>
             <div class="comparison-bar-line">
               <span class="comparison-kind">Уволено</span>
-              <span class="horizontal-chart-track"><span class="horizontal-chart-bar dismissed" style="width: ${dismissedCount ? Math.max(4, (dismissedCount / maximum) * 100) : 0}%"></span></span>
+              <span class="horizontal-chart-track"><span class="horizontal-chart-bar dismissed" data-chart-width="${dismissedCount ? Math.max(4, (dismissedCount / maximum) * 100) : 0}"></span></span>
               <strong>${dismissedCount}</strong>
             </div>
           </div>
@@ -578,7 +584,16 @@ function renderWorkforceCharts() {
     })
     .join("");
   workforceChart.innerHTML = organizationRow + businessUnitRows;
+  applyChartDimensions(workforceChart);
   workforceChart.setAttribute("aria-label", `Принято сотрудников: ${hiredTotal}. Уволено сотрудников: ${dismissedTotal}`);
+}
+
+function applyChartDimensions(root) {
+  root.querySelectorAll("[data-chart-height], [data-chart-width]").forEach((bar) => {
+    const dimension = bar.hasAttribute("data-chart-height") ? "height" : "width";
+    const value = Number(dimension === "height" ? bar.dataset.chartHeight : bar.dataset.chartWidth);
+    bar.style[dimension] = `${Math.min(100, Math.max(0, Number.isFinite(value) ? value : 0))}%`;
+  });
 }
 
 function renderRequests() {
@@ -1585,7 +1600,7 @@ requestList.addEventListener("click", async (event) => {
   try {
     const result = await api(`/api/requests/${id}/status`, {
       method: "PATCH",
-      body: JSON.stringify({ status: select.value, force: true })
+      body: JSON.stringify({ status: select.value, expectedStatus: requests.find((request) => request.id === id)?.status })
     });
     requestStatusDrafts.delete(id);
     await loadRequests();

@@ -18,10 +18,16 @@ function getPool() {
   }
 
   if (!global.pgPool) {
-    if (!process.env.DATABASE_URL) {
+    if (!process.env.DATABASE_URL && !process.env.PGHOST) {
       throw new Error("Для PostgreSQL задайте DATABASE_URL");
     }
-    global.pgPool = new Pool({ connectionString: process.env.DATABASE_URL });
+    global.pgPool = new Pool({
+      ...(process.env.DATABASE_URL ? { connectionString: process.env.DATABASE_URL } : {}),
+      max: 10,
+      connectionTimeoutMillis: 5000,
+      idleTimeoutMillis: 30000,
+      statement_timeout: 15000
+    });
   }
 
   return global.pgPool;
@@ -420,6 +426,25 @@ async function findPortalUserById(id) {
   return result.rows[0] ? portalUserFromRow(result.rows[0]) : null;
 }
 
+async function updatePortalUser(id, changes) {
+  const result = await getPool().query(
+    "update portal_users set role=$2, status=$3, telegram_user_id=$4, updated_at=clock_timestamp() where id=$1 returning *",
+    [id, changes.role, changes.status, changes.telegramUserId || ""]
+  );
+  return result.rows[0] ? portalUserFromRow(result.rows[0]) : null;
+}
+
+async function lockPortalUsers() {
+  if (!transactions.getStore()) throw new Error("Portal user lock requires a transaction");
+  await getPool().query("lock table portal_users in share row exclusive mode");
+}
+
+async function findUserById(id, { forUpdate = false } = {}) {
+  if (forUpdate && !transactions.getStore()) throw new Error("Employee lock requires a transaction");
+  const result = await getPool().query(`select * from employees where id=$1${forUpdate ? " for update" : ""}`, [id]);
+  return result.rows[0] ? userFromRow(result.rows[0]) : null;
+}
+
 async function findPortalUserByTelegramId(id) {
   const value = String(id || "").trim();
   if (!value) return null;
@@ -450,6 +475,9 @@ module.exports = {
   withTransaction,
   findRequestById,
   findPortalUserById,
+  updatePortalUser,
+  lockPortalUsers,
+  findUserById,
   findPortalUserByTelegramId,
   writeAuditEvent,
   listAuditEvents,

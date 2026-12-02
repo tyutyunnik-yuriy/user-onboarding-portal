@@ -14,9 +14,8 @@ const transitions = {
   done: []
 };
 
-function validateStatusTransition(currentStatus, nextStatus, { force = false } = {}) {
+function validateStatusTransition(currentStatus, nextStatus) {
   if (currentStatus === nextStatus) return "";
-  if (force) return "";
 
   const allowed = transitions[currentStatus] || [];
   if (allowed.includes(nextStatus)) return "";
@@ -26,7 +25,7 @@ function validateStatusTransition(currentStatus, nextStatus, { force = false } =
   }
 
   if (currentStatus === "done") {
-    return "Выполненную заявку нельзя менять без отдельного админского обхода";
+    return "Выполненную заявку нельзя изменять";
   }
 
   return `Переход из статуса "${statusLabels[currentStatus] || currentStatus}" в "${statusLabels[nextStatus] || nextStatus}" недоступен`;
