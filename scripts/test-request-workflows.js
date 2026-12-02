@@ -1,9 +1,11 @@
 const assert = require("node:assert/strict");
 
-const baseUrl = process.env.TEST_BASE_URL || "http://127.0.0.1:3010";
-const adminUser = process.env.TEST_ADMIN_USER || "admin";
-const adminPassword = process.env.TEST_ADMIN_PASSWORD || "admin123";
+const baseUrl = process.env.TEST_BASE_URL || "http://127.0.0.1:3014";
+assert.ok(["127.0.0.1", "localhost"].includes(new URL(baseUrl).hostname) && new URL(baseUrl).port === "3014", "Tests require isolated localhost:3014");
+const adminUser = process.env.TEST_ADMIN_USER || "security-admin";
+const adminPassword = process.env.TEST_ADMIN_PASSWORD || "Security-test-password-2026";
 let cookie = "";
+let csrfToken = "";
 
 async function api(path, options = {}) {
   const response = await fetch(`${baseUrl}${path}`, {
@@ -11,12 +13,14 @@ async function api(path, options = {}) {
     headers: {
       "Content-Type": "application/json",
       ...(cookie ? { Cookie: cookie } : {}),
+      ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
       ...(options.headers || {})
     }
   });
   const setCookie = response.headers.get("set-cookie");
   if (setCookie) cookie = setCookie.split(";", 1)[0];
   const result = await response.json();
+  if (result.csrfToken) csrfToken = result.csrfToken;
   if (!response.ok) throw new Error(`${response.status} ${path}: ${result.error || result.errors?.join(". ") || "Ошибка"}`);
   return result;
 }
@@ -48,10 +52,10 @@ async function users() {
   return (await api("/api/admin/users")).users;
 }
 
-async function setStatus(id, status, force = false) {
+async function setStatus(id, status) {
   return api(`/api/requests/${id}/status`, {
     method: "PATCH",
-    body: JSON.stringify({ status, force })
+    body: JSON.stringify({ status })
   });
 }
 
@@ -99,7 +103,8 @@ async function main() {
   assert.equal(metrics.new, baselineMetrics.new, "После взятия в работу заявка должна уйти из новых");
   assert.equal(metrics.inProgress, baselineMetrics.inProgress + 1, "Статус «В работе» должен увеличить соответствующую плитку");
 
-  const completedOnboarding = await setStatus(onboarding.item.id, "done", true);
+  await setStatus(onboarding.item.id, "approved");
+  const completedOnboarding = await setStatus(onboarding.item.id, "done");
   assert.ok(completedOnboarding.effects.includes("Сотрудник добавлен в базу"), "Выполненное подключение должно создать сотрудника");
   currentRequests = await requests();
   metrics = requestMetrics(currentRequests);
@@ -127,7 +132,9 @@ async function main() {
   assert.equal(metrics.total, baselineMetrics.total + 2, "Увольнение должно увеличить общее количество заявок");
   assert.equal(metrics.new, baselineMetrics.new + 1, "Новая заявка на увольнение должна попасть в новые");
 
-  const completedOffboarding = await setStatus(offboarding.item.id, "done", true);
+  await setStatus(offboarding.item.id, "in_progress");
+  await setStatus(offboarding.item.id, "approved");
+  const completedOffboarding = await setStatus(offboarding.item.id, "done");
   assert.ok(completedOffboarding.effects.includes("Сотрудник отмечен уволенным"), "Выполненное увольнение должно отключить сотрудника");
   currentRequests = await requests();
   metrics = requestMetrics(currentRequests);

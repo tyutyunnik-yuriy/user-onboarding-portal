@@ -1,9 +1,11 @@
 const assert = require("node:assert/strict");
 
-const baseUrl = process.env.TEST_BASE_URL || "http://127.0.0.1:3011";
-const adminUser = process.env.TEST_ADMIN_USER || "admin";
-const adminPassword = process.env.TEST_ADMIN_PASSWORD || "admin123";
+const baseUrl = process.env.TEST_BASE_URL || "http://127.0.0.1:3014";
+assert.ok(["127.0.0.1", "localhost"].includes(new URL(baseUrl).hostname) && new URL(baseUrl).port === "3014", "Tests require isolated localhost:3014");
+const adminUser = process.env.TEST_ADMIN_USER || "security-admin";
+const adminPassword = process.env.TEST_ADMIN_PASSWORD || "Security-test-password-2026";
 let cookie = "";
+let csrfToken = "";
 let assertions = 0;
 
 async function request(path, options = {}) {
@@ -12,12 +14,14 @@ async function request(path, options = {}) {
     headers: {
       "Content-Type": "application/json",
       ...(cookie ? { Cookie: cookie } : {}),
+      ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
       ...(options.headers || {})
     }
   });
   const setCookie = response.headers.get("set-cookie");
   if (setCookie) cookie = setCookie.split(";", 1)[0];
   const body = await response.json();
+  if (body.csrfToken) csrfToken = body.csrfToken;
   return { status: response.status, body };
 }
 
@@ -49,8 +53,8 @@ async function patch(path, body) {
   return api(path, { method: "PATCH", body: JSON.stringify(body) });
 }
 
-async function setStatus(id, status, force = false) {
-  return patch(`/api/requests/${id}/status`, { status, force });
+async function setStatus(id, status) {
+  return patch(`/api/requests/${id}/status`, { status });
 }
 
 async function complete(id) {
@@ -77,7 +81,7 @@ function check(value, message) {
 }
 
 async function main() {
-  await expectStatus("/api/admin/users", {}, 401, "администратора");
+  await expectStatus("/api/admin/users", {}, 401);
   await expectStatus(
     "/api/login",
     { method: "POST", body: JSON.stringify({ username: adminUser, password: "wrong" }) },

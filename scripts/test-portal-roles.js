@@ -1,8 +1,10 @@
 const assert = require("node:assert/strict");
 
-const baseUrl = process.env.TEST_BASE_URL || "http://127.0.0.1:3011";
-const adminUser = process.env.TEST_ADMIN_USER || "admin";
-const adminPassword = process.env.TEST_ADMIN_PASSWORD || "admin123";
+const baseUrl = process.env.TEST_BASE_URL || "http://127.0.0.1:3014";
+assert.ok(["127.0.0.1", "localhost"].includes(new URL(baseUrl).hostname) && new URL(baseUrl).port === "3014", "Tests require isolated localhost:3014");
+const adminUser = process.env.TEST_ADMIN_USER || "security-admin";
+const adminPassword = process.env.TEST_ADMIN_PASSWORD || "Security-test-password-2026";
+const tokens = new Map();
 let assertions = 0;
 
 async function request(path, options = {}, cookie = "") {
@@ -11,6 +13,7 @@ async function request(path, options = {}, cookie = "") {
     headers: {
       "Content-Type": "application/json",
       ...(cookie ? { Cookie: cookie } : {}),
+      ...(tokens.has(cookie) ? { "X-CSRF-Token": tokens.get(cookie) } : {}),
       ...(options.headers || {})
     }
   });
@@ -29,6 +32,8 @@ async function login(username, password) {
   });
   assert.equal(result.status, 200, `Не удалось войти как ${username}`);
   assertions += 1;
+  assert.ok(result.cookie && result.body.csrfToken);
+  tokens.set(result.cookie, result.body.csrfToken);
   return result.cookie;
 }
 
