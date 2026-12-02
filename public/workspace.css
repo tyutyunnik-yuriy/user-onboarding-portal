@@ -511,8 +511,9 @@ input[type="checkbox"], input[type="radio"] { min-height: 17px; width: 17px; hei
   grid-template-columns: minmax(0, 1fr) 180px;
   align-items: center;
   gap: 48px;
-  min-height: 244px;
-  padding: 28px 0;
+  min-height: 152px;
+  padding: 24px 0;
+  overflow: visible;
   border: 0;
   border-radius: 0;
   position: relative;
@@ -531,9 +532,14 @@ input[type="checkbox"], input[type="radio"] { min-height: 17px; width: 17px; hei
   line-height: 1.4;
   text-transform: uppercase;
 }
-.request-form-body .request-intro h1 { margin: 0; color: #fff; font-size: 40px; font-weight: 600; line-height: 1.15; }
+.request-form-body .request-intro h1 { margin: 0; color: #fff; font-size: 30px; font-weight: 600; line-height: 1.15; }
 .request-intro .request-intro-eyebrow + h1 + p { margin: 14px 0 0; max-width: 430px; color: #cee3d9; font-size: 14px; }
-.request-header-art { position: relative; width: 260px; height: 188px; justify-self: end; transform: scale(.7); transform-origin: right center; }
+.request-header-art { position: relative; width: 150px; height: 104px; justify-self: end; transform: none; }
+.request-header-art .header-sheet { width: 82px; height: 100px; padding: 14px; gap: 7px; }
+.request-header-art .header-sheet svg { width: 19px; height: 19px; margin-bottom: 4px; }
+.request-header-art .header-sheet-main { left: 10px; top: 0; }
+.request-header-art .header-sheet-check { right: 15px; width: 30px; height: 30px; border-width: 2px; }
+.request-header-art .header-sheet-check svg { width: 17px; height: 17px; }
 .header-sheet { position: absolute; display: flex; flex-direction: column; gap: 12px; padding: 24px; width: 136px; height: 164px; border: 1px solid #d1e5d9; border-radius: 6px; }
 .header-sheet svg { width: 27px; height: 27px; margin-bottom: 9px; flex-shrink: 0; stroke-width: 1.6; }
 .header-sheet span { display: block; height: 3px; flex-shrink: 0; background: #b7cfc2; border-radius: 2px; }
@@ -683,10 +689,10 @@ body:has(.system-nav-button.active) .portal-navigation a[href="/admin.html"] { b
   .intro.compact.admin-intro { padding: 20px 18px; min-height: 142px; gap: 14px; }
   .admin-intro .admin-intro-copy h1 { font-size: 22px; overflow-wrap: anywhere; }
   .admin-intro .admin-intro-eyebrow { font-size: 9px; }
-  .request-form-body .request-intro { grid-template-columns: minmax(0, 1fr) 90px; min-height: 210px; gap: 18px; padding: 28px 0; }
+  .request-form-body .request-intro { grid-template-columns: minmax(0, 1fr) 70px; min-height: 150px; gap: 18px; padding: 20px 0; }
   .request-form-body .request-intro h1 { font-size: 28px; }
   .request-intro .request-intro-eyebrow + h1 + p { font-size: 13px; }
-  .request-header-art { width: 90px; height: 136px; transform: scale(.75); }
+  .request-header-art { width: 90px; height: 104px; transform: scale(.65); }
   .header-sheet { width: 78px; height: 112px; padding: 14px; gap: 8px; }
   .header-sheet-main { left: 0; top: 8px; }
   .header-sheet-back { right: 0; top: 0; }

@@ -408,8 +408,9 @@ function escapeHtml(value) {
 
 function normalizeSearch(value) {
   return String(value || "")
-    .replace(/ё/g, "е")
-    .toLowerCase();
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/ё/g, "е");
 }
 
 function employeeSearchText(employee) {
@@ -421,10 +422,7 @@ function employeeSearchText(employee) {
     employee.email,
     employee.phone,
     employee.department,
-    employee.subdivision,
-    employee.position,
-    employee.manager,
-    ...(employee.systems || [])
+    employee.subdivision
   ]
     .filter(Boolean)
     .join(" ")
@@ -442,15 +440,12 @@ function employeeSearchRank(employee, tokens) {
     email: normalizeSearch(employee.email),
     phoneDigits: String(employee.phone || "").replace(/\D/g, ""),
     department: normalizeSearch(employee.department),
-    subdivision: normalizeSearch(employee.subdivision),
-    position: normalizeSearch(employee.position),
-    manager: normalizeSearch(employee.manager),
-    systems: normalizeSearch((employee.systems || []).join(" "))
+    subdivision: normalizeSearch(employee.subdivision)
   };
   const allText = employeeSearchText(employee);
 
   return tokens.reduce((score, token) => {
-    const digits = token.replace(/\D/g, "");
+    const digits = /^[+\d()-]+$/.test(token) ? token.replace(/\D/g, "") : "";
     if (fields.lastName.startsWith(token)) return score + 1200;
     if (fields.fullName.startsWith(token)) return score + 1100;
     if (fields.fullName.split(/\s+/).some((part) => part.startsWith(token))) return score + 1000;
@@ -458,7 +453,6 @@ function employeeSearchRank(employee, tokens) {
     if (digits && fields.phoneDigits.startsWith(digits)) return score + 850;
     if (fields.email.includes(token)) return score + 650;
     if (fields.department.startsWith(token) || fields.subdivision.startsWith(token)) return score + 450;
-    if (fields.position.startsWith(token) || fields.manager.startsWith(token)) return score + 350;
     if (allText.includes(token)) return score + 150;
     if (digits && allText.includes(digits)) return score + 120;
     return score;
@@ -509,8 +503,8 @@ function renderEmployeeSearchResults(kind) {
     .filter((employee) => {
       const text = employeeSearchText(employee);
       return tokens.every((token) => {
-        const digits = token.replace(/\D/g, "");
-        return text.includes(token) || (digits && text.includes(digits));
+        const digits = /^[+\d()-]+$/.test(token) ? token.replace(/\D/g, "") : "";
+        return text.includes(token) || (digits && String(employee.phone || "").replace(/\D/g, "").includes(digits));
       });
     })
     .sort((left, right) => employeeSearchRank(right, tokens) - employeeSearchRank(left, tokens))
@@ -521,7 +515,7 @@ function renderEmployeeSearchResults(kind) {
           (employee) => `
             <button class="employee-search-result ${employee.id === selectedId ? "active" : ""}" type="button" data-select-employee="${escapeHtml(employee.id)}" data-employee-search-kind="${escapeHtml(kind)}">
               <strong>${escapeHtml(employee.fullName)}</strong>
-              <span>${escapeHtml(employee.email || "без почты")} · ${escapeHtml(employee.department || "без отдела")} · ${escapeHtml(employee.subdivision || "без бизнес-юнита")}</span>
+              <span>${escapeHtml(employee.email || "без почты")} · ${escapeHtml(employee.department || "без отдела")} · ${escapeHtml(employee.subdivision || "без бизнес-юнита")}${employee.phone ? ` · ${escapeHtml(employee.phone)}` : ""}</span>
             </button>
           `
         )
