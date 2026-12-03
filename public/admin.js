@@ -101,6 +101,8 @@ let employeePage = 1;
 let expandedEmployeeId = "";
 let dashboardPeriod = "day";
 const requestStatusDrafts = new Map();
+let requestPollBusy = false;
+let requestPollFailed = false;
 let requestPollingTimer = null;
 let requestsInitialized = false;
 let knownRequestIds = new Set();
@@ -370,7 +372,13 @@ function showStatusToast(title, message, tone = "success") {
 function startRequestPolling() {
   if (requestPollingTimer) window.clearInterval(requestPollingTimer);
   requestPollingTimer = window.setInterval(() => {
-    loadRequests({ notifyNew: true }).catch(() => {});
+    if (requestPollBusy || document.hidden) return;
+    requestPollBusy = true;
+    loadRequests({ notifyNew: true }).then(() => { requestPollFailed = false; }).catch((error) => {
+      document.querySelector("#dashboardUpdated").textContent = "Нет связи · данные могут быть устаревшими";
+      if (!requestPollFailed) showStatusToast("Автообновление недоступно", error.message, "error");
+      requestPollFailed = true;
+    }).finally(() => { requestPollBusy = false; });
   }, 5000);
 }
 
@@ -390,7 +398,7 @@ async function loadRequests({ notifyNew = false } = {}) {
   renderDashboard();
   // Do not replace the controls while an administrator is choosing a status.
   // The fresh data is already stored and will be rendered after save or cancel.
-  if (!notifyNew || (!expandedRequestId && requestStatusDrafts.size === 0)) renderRequests();
+  renderRequests({ preserveEditing: notifyNew });
   if (notifyNew && newRequests.length) showRequestToast(newRequests);
 }
 
@@ -467,10 +475,10 @@ function renderDashboard() {
   renderOperationsSummary();
   document.querySelector("#metricTotal").textContent = requests.length;
   document.querySelector("#allTimeHired").textContent = requests.filter(
-    (item) => item.requestType === "onboarding" && item.status === "done"
+    (item) => item.requestType === "onboarding" && window.DashboardModel.effectiveEvent(item)
   ).length;
   document.querySelector("#allTimeDismissed").textContent = requests.filter(
-    (item) => item.requestType === "offboarding" && item.status === "done"
+    (item) => item.requestType === "offboarding" && window.DashboardModel.effectiveEvent(item)
   ).length;
   document.querySelector("#metricNew").textContent = requests.filter((item) => item.status === "new").length;
   document.querySelector("#metricProgress").textContent = requests.filter((item) => item.status === "in_progress").length;
@@ -480,8 +488,8 @@ function renderDashboard() {
 
   const buckets = chartBuckets(dashboardPeriod).map((bucket) => {
     const completed = requests.filter((item) => {
-      const eventAt = window.DashboardModel.eventDate(item);
-      return item.status === "done" && !Number.isNaN(eventAt.getTime()) && eventAt >= bucket.start && eventAt < bucket.end;
+      const eventAt = dashboardPeriod === "day" ? window.DashboardModel.completionDate(item) : window.DashboardModel.eventDate(item);
+      return window.DashboardModel.effectiveEvent(item) && !Number.isNaN(eventAt.getTime()) && eventAt >= bucket.start && eventAt < bucket.end;
     });
     return {
       ...bucket,
@@ -509,6 +517,7 @@ function renderDashboard() {
   const hiredInPeriod = buckets.reduce((sum, bucket) => sum + bucket.hired, 0);
   const dismissedInPeriod = buckets.reduce((sum, bucket) => sum + bucket.dismissed, 0);
   requestChart.setAttribute("aria-label", `За выбранный период принято: ${hiredInPeriod}. Уволено: ${dismissedInPeriod}`);
+  document.querySelector("#requestChartBasis").textContent = dashboardPeriod === "day" ? "Сегодня · по времени подтверждения выполнения" : "Выполненные заявки · по дате приёма / увольнения";
   renderWorkforceCharts();
 }
 
@@ -523,6 +532,7 @@ function renderOperationsSummary() {
   applyChartDimensions(statuses);
   document.querySelector("#requestQueueSummary").innerHTML = [
     ["Всего открытых", summary.open],
+    ["Выполнены ранее без отчёта", summary.legacyDone],
     ["Открыты 7 дней и дольше", summary.olderThan7Days],
     ["Возраст старейшей", summary.oldestDays === null ? "—" : `${summary.oldestDays} дн.`],
     ["Медиана выполнения", summary.medianHours === null ? "—" : `${summary.medianHours.toLocaleString("ru-RU", { maximumFractionDigits: 1 })} ч`]
@@ -533,7 +543,7 @@ function renderOperationsSummary() {
 function completedByBusinessUnit(requestType) {
   const totals = new Map();
   requests
-    .filter((item) => item.requestType === requestType && item.status === "done")
+    .filter((item) => item.requestType === requestType && window.DashboardModel.effectiveEvent(item))
     .forEach((item) => {
       const businessUnit = String(item.subdivision || item.department || "Не указан").trim() || "Не указан";
       totals.set(businessUnit, (totals.get(businessUnit) || 0) + 1);
@@ -555,7 +565,7 @@ function renderWorkforceCharts() {
   const dismissedMap = new Map(dismissed.map((item) => [item.label, item.count]));
   const businessUnits = [...new Set([...hiredMap.keys(), ...dismissedMap.keys()])].sort((left, right) => left.localeCompare(right, "ru"));
   if (businessUnits.length === 0) {
-    workforceChart.innerHTML = '<p class="chart-empty">Выполненных кадровых заявок пока нет</p>';
+    workforceChart.innerHTML = '<p class="chart-empty">Подтверждённых выполнений с отчётом пока нет</p>';
     return;
   }
 
@@ -618,7 +628,7 @@ function applyChartDimensions(root) {
   });
 }
 
-function renderRequests() {
+function renderRequests({ preserveEditing = false } = {}) {
   const query = searchInput.value;
   const type = typeFilter.value;
   const status = statusFilter.value;
@@ -638,6 +648,7 @@ function renderRequests() {
   });
 
   if (filtered.length === 0) {
+    if (preserveEditing && requestList.querySelector(`[data-request-id="${expandedRequestId}"]`)) return;
     requestList.innerHTML = '<div class="panel">Заявок пока нет</div>';
     return;
   }
@@ -647,12 +658,30 @@ function renderRequests() {
   const start = (requestPage - 1) * requestsPerPage;
   const pageItems = filtered.slice(start, start + requestsPerPage);
 
-  requestList.innerHTML = `
+  const html = `
     <div class="request-compact-list">
       ${pageItems.map(renderCard).join("")}
     </div>
     ${renderRequestPagination(filtered.length, totalPages)}
   `;
+  const protectedCard = preserveEditing && requestList.querySelector(`[data-request-id="${expandedRequestId}"]`);
+  if (protectedCard) {
+    const template = document.createElement("template");
+    template.innerHTML = html;
+    const live = requestList.querySelector(".request-compact-list");
+    for (const child of [...live.children]) if (child !== protectedCard) child.remove();
+    let passed = false;
+    for (const child of [...template.content.querySelector(".request-compact-list").children]) {
+      if (child.dataset.requestId === expandedRequestId) {
+        protectedCard.querySelector(".request-summary")?.replaceWith(child.querySelector(".request-summary"));
+        protectedCard.querySelector(".details")?.replaceWith(child.querySelector(".details"));
+        passed = true;
+        continue;
+      }
+      if (passed) live.append(child); else live.insertBefore(child, protectedCard);
+    }
+    requestList.querySelector(".pagination")?.replaceWith(template.content.querySelector(".pagination"));
+  } else requestList.innerHTML = html;
   window.lucide?.createIcons();
 }
 
@@ -1147,7 +1176,7 @@ function renderDictionaryDependencyMap() {
       const systems = systemsForSubdivision(businessUnit.value).map((item) => item.value);
       const managers = activeManagers.filter((manager) => {
         const managed = manager.managedSubdivisions || [];
-        return managed.includes(businessUnit.value) || manager.subdivision === businessUnit.value;
+        return (managed.length ? managed : [manager.subdivision]).includes(businessUnit.value);
       });
       const departmentRows = departments
         .map((department) => {
@@ -1252,7 +1281,7 @@ function renderCard(item) {
   const selectedStatus = requestStatusDrafts.get(item.id) || item.status;
 
   return `
-    <article class="request-card request-compact request-${requestType} ${expanded ? "expanded" : ""}">
+    <article data-request-id="${item.id}" class="request-card request-compact request-${requestType} ${expanded ? "expanded" : ""}">
       <button class="request-summary" type="button" data-toggle-request-details="${item.id}" aria-expanded="${expanded}">
         <div>
           <p class="request-type"><i data-lucide="${requestTypeIcons[requestType]}" aria-hidden="true"></i>${typeLabels[requestType]}</p>
@@ -1270,15 +1299,21 @@ function renderCard(item) {
                 ${renderDetails(item)}
                 ${detail("Источник", item.source)}
                 ${detail("Комментарий", item.comment || "—")}
+                ${item.employeePreviouslyDismissed ? detail("Предупреждение", "Сотрудник ранее был уволен") : ""}
+                ${item.adExecution ? detail("Выполнение AD", `${({ queued: "В очереди", running: "Агент выполняет; при потере связи требуется сверка", succeeded: "Успешно", failed: "Ошибка — статус заявки не изменён" })[item.adExecution.status]} · ${item.adExecution.report?.summary || "Ожидается отчёт"}`) : ""}
+                ${item.executionReport ? detail("Отчёт внешнего выполнения", `${item.executionReport.summary} · ${item.executionReport.reference} · ${item.executionReport.actor} · ${item.executionReport.verification === "powershell-agent" ? "Подтверждено PS-агентом" : "Подтверждено администратором вручную"}`) : item.status === "done" ? detail("Отчёт выполнения", "Историческая запись без отчёта внешней системы") : ""}
               </div>
               <div class="status-controls">
-                <select data-status-for="${item.id}">
+                <select data-status-for="${item.id}" data-expected-status="${item.status}">
                   ${Object.entries(statusLabels)
                     .map(([value, label]) => `<option value="${value}" ${value === selectedStatus ? "selected" : ""}>${label}</option>`)
                     .join("")}
                 </select>
                 <button type="button" data-save-status="${item.id}">Сохранить статус</button>
+                ${item.status === "approved" && ["onboarding", "offboarding"].includes(item.requestType) ? `<button type="button" class="secondary" data-execute-ad="${item.id}" ${["queued", "running"].includes(item.adExecution?.status) ? "disabled" : ""}><i data-lucide="server-cog" aria-hidden="true"></i>Выполнить в AD</button>` : ""}
+                ${item.adExecution?.status === "queued" ? `<button type="button" class="secondary" data-cancel-ad="${item.id}"><i data-lucide="circle-stop" aria-hidden="true"></i>Отменить задание AD</button>` : ""}
               </div>
+              ${item.status !== "done" ? `<div class="execution-report-fields"><label>Отчёт о выполнении<textarea data-execution-summary="${item.id}" maxlength="5000" placeholder="Какие изменения выполнены во внешней системе"></textarea></label><label>Номер или ссылка на операцию<input data-execution-reference="${item.id}" maxlength="500" /></label></div>` : ""}
             </div>
           `
           : ""
@@ -1414,6 +1449,7 @@ function resetEmployeeForm() {
 }
 
 function fillEmployeeForm(employee) {
+  employeeForm.dataset.expectedUpdatedAt = employee.updatedAt;
   employeeForm.elements.id.value = employee.id;
   employeeForm.elements.lastName.value = employee.lastName || "";
   employeeForm.elements.firstName.value = employee.firstName || "";
@@ -1497,6 +1533,7 @@ function allDictionaryItems() {
 }
 
 function fillDictionaryForm(item) {
+  dictionaryForm.dataset.expectedUpdatedAt = item.updatedAt;
   dictionaryForm.elements.id.value = item.id;
   dictionaryForm.elements.type.value = item.type;
   dictionaryForm.elements.value.value = item.value;
@@ -1614,6 +1651,26 @@ portalUserForm.addEventListener("submit", async (event) => {
 portalUserForm.elements.role.addEventListener("change", syncPortalRoleDescription);
 
 requestList.addEventListener("click", async (event) => {
+  const cancelAd = event.target.closest("[data-cancel-ad]");
+  if (cancelAd) {
+    try {
+      await api(`/api/requests/${cancelAd.dataset.cancelAd}/execution/cancel`, { method: "POST", body: "{}" });
+      await loadRequests();
+      showStatusToast("Задание отменено", "Операция не была выдана агенту");
+    } catch (error) { showStatusToast("Отмена недоступна", error.message, "error"); }
+    return;
+  }
+  const execute = event.target.closest("[data-execute-ad]");
+  if (execute) {
+    execute.disabled = true;
+    try {
+      await api(`/api/requests/${execute.dataset.executeAd}/execute`, { method: "POST", body: JSON.stringify({}) });
+      await loadRequests();
+      showStatusToast("Задание отправлено", "Ожидается отчёт PowerShell-агента. Статус пока не изменён");
+    } catch (error) { showStatusToast("Не удалось запустить AD", error.message, "error"); }
+    finally { execute.disabled = false; }
+    return;
+  }
   const pageButton = event.target.closest("[data-request-page]");
   if (pageButton) {
     requestPage = Number(pageButton.dataset.requestPage) || 1;
@@ -1638,7 +1695,7 @@ requestList.addEventListener("click", async (event) => {
   try {
     const result = await api(`/api/requests/${id}/status`, {
       method: "PATCH",
-      body: JSON.stringify({ status: select.value, expectedStatus: requests.find((request) => request.id === id)?.status })
+      body: JSON.stringify({ status: select.value, expectedStatus: select.dataset.expectedStatus, executionReport: { summary: requestList.querySelector(`[data-execution-summary="${id}"]`)?.value || "", reference: requestList.querySelector(`[data-execution-reference="${id}"]`)?.value || "" } })
     });
     requestStatusDrafts.delete(id);
     await loadRequests();
@@ -1647,7 +1704,7 @@ requestList.addEventListener("click", async (event) => {
     showStatusToast("Статус сохранён", `Заявка переведена в статус «${statusLabels[select.value]}».${effects}`);
   } catch (error) {
     showStatusToast("Не удалось сохранить статус", error.message, "error");
-    await loadRequests();
+    await loadRequests({ notifyNew: true });
   }
 });
 
@@ -1661,6 +1718,7 @@ employeeForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   employeeMessage.textContent = "Сохраняем...";
   const payload = employeePayloadFromForm();
+  payload.expectedUpdatedAt = employeeForm.dataset.expectedUpdatedAt;
   const id = payload.id;
   delete payload.id;
 
@@ -1752,6 +1810,7 @@ dictionaryForm.addEventListener("submit", async (event) => {
   const formData = new FormData(dictionaryForm);
   const payload = Object.fromEntries(formData.entries());
   payload.subdivisions = formData.getAll("subdivisions");
+  payload.expectedUpdatedAt = dictionaryForm.dataset.expectedUpdatedAt;
   const selectedType = payload.type || dictionaryForm.elements.type.value;
   if (payload.type === "managers") {
     dictionaryMessage.textContent = "Руководители редактируются во вкладке «Сотрудники».";

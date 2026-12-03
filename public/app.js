@@ -470,12 +470,15 @@ function renderSelectedEmployeeSummary(kind, employee) {
   summary.innerHTML = employee
     ? `
         <strong>${escapeHtml(employee.fullName)}</strong>
+        ${employee.status === "dismissed" ? '<span class="employee-warning">Сотрудник ранее уволен. Проверьте необходимость изменения доступов.</span>' : ''}
+        ${employee.status === "dismissed" ? `<button type="button" class="secondary" data-reuse-dismissed="${escapeHtml(employee.id)}"><i data-lucide="user-round-plus" aria-hidden="true"></i>Использовать для подключения</button>` : ""}
         <span>${escapeHtml(employee.email || "почта не указана")}</span>
         <span>${escapeHtml(employee.department || "отдел не указан")} · ${escapeHtml(employee.subdivision || "бизнес-юнит не указан")}</span>
         <span>Руководитель: ${escapeHtml(employee.manager || "не указан")}</span>
         ${kind === "permissions" ? `<span>Текущий доступ: ${escapeHtml(employee.accessLevel || "не назначен")}</span>` : ""}
       `
     : "";
+  window.lucide?.createIcons();
 }
 
 function renderEmployeeSearchResults(kind) {
@@ -513,9 +516,9 @@ function renderEmployeeSearchResults(kind) {
     ? matches
         .map(
           (employee) => `
-            <button class="employee-search-result ${employee.id === selectedId ? "active" : ""}" type="button" ${employee.status === "dismissed" ? 'disabled' : ''} data-select-employee="${escapeHtml(employee.id)}" data-employee-search-kind="${escapeHtml(kind)}">
+            <button class="employee-search-result ${employee.id === selectedId ? "active" : ""}" type="button" data-select-employee="${escapeHtml(employee.id)}" data-employee-search-kind="${escapeHtml(kind)}">
               <strong>${escapeHtml(employee.fullName)}</strong>
-              ${employee.status === "dismissed" ? '<span>Уволен · недоступен для этой заявки</span>' : ''}
+              ${employee.status === "dismissed" ? '<span class="employee-warning">Ранее уволен · данные доступны для выбора</span>' : ''}
               <span>${escapeHtml(employee.email || "без почты")} · ${escapeHtml(employee.department || "без отдела")} · ${escapeHtml(employee.subdivision || "без бизнес-юнита")}${employee.phone ? ` · ${escapeHtml(employee.phone)}` : ""}</span>
             </button>
           `
@@ -525,7 +528,6 @@ function renderEmployeeSearchResults(kind) {
 }
 
 function selectEmployeeForRequest(kind, employee) {
-  if (employee?.status === "dismissed") return;
   if (kind === "offboarding") {
     form.elements.employeeId.value = employee?.id || "";
     employeeSearchInputs.offboarding.value = employee ? employeeSearchLabel(employee) : "";
@@ -552,6 +554,23 @@ Object.entries(employeeSearchInputs).forEach(([kind, input]) => {
   });
   input.addEventListener("focus", () => renderEmployeeSearchResults(kind));
 });
+
+Object.values(selectedEmployeeSummaries).forEach((summary) => summary?.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-reuse-dismissed]");
+  if (!button) return;
+  const employee = employees.find((entry) => entry.id === button.dataset.reuseDismissed);
+  if (!employee) return;
+  form.querySelector('[name="requestType"][value="onboarding"]').checked = true;
+  syncRequestType();
+  for (const key of ["lastName", "firstName", "middleName", "email", "phone", "subdivision"]) form.elements[key].value = employee[key] || "";
+  fillDepartmentSelect(employee.department);
+  fillPositionSelect(employee.position);
+  form.elements.accessLevel.value = employee.accessLevel || "";
+  fillOnboardingSystems();
+  syncManagerByDepartment();
+  message.textContent = "Данные ранее уволенного сотрудника подставлены. Проверьте отдел, руководителя, дату и необходимые доступы.";
+  form.querySelectorAll('[name="systems"]').forEach((input) => { input.checked = (employee.systems || []).includes(input.value); });
+}));
 
 Object.values(employeeSearchResults).forEach((results) => {
   if (!results) return;
@@ -662,6 +681,7 @@ function confirmationRows(payload) {
       ["Уровень доступа", payload.accessLevel],
       ["Системы", payload.systems.join(", ")]
     );
+    if (employees.some((employee) => employee.status === "dismissed" && employee.email?.toLowerCase() === payload.email?.toLowerCase())) rows.push(["Предупреждение", "Используются данные ранее уволенного сотрудника"]);
   } else {
     const employee = employees.find((item) => item.id === payload.employeeId);
     rows.push(
@@ -670,6 +690,7 @@ function confirmationRows(payload) {
       ["Бизнес-юнит", employee?.subdivision || "—"],
       ["Отдел", employee?.department || "—"]
     );
+    if (employee?.status === "dismissed") rows.push(["Предупреждение", "Сотрудник ранее уволен. Заявка использует сохранённые данные; изменение прав может восстановить доступы."]);
     if (payload.requestType === "offboarding") {
       rows.push(["Дата увольнения", payload.terminationDate], ["Отключение доступов", payload.disableTime]);
     } else {

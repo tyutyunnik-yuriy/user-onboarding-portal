@@ -736,6 +736,12 @@ body:has(.system-nav-button.active) .portal-navigation a[href="/admin.html"] { b
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
 .operations-summary { padding: 24px 0; border-block: 1px solid var(--line); margin: 28px 0; }
+.employee-warning { color: #9b6320 !important; font-weight: 500; }
+.viewer-mode .execution-report-fields { display: none; }
+.execution-report-fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+.execution-report-fields label { min-width: 0; font-size: 12px; font-weight: 400; }
+.execution-report-fields textarea { min-height: 88px; }
+@media (max-width: 760px) { .execution-report-fields { grid-template-columns: minmax(0, 1fr); } }
 .operations-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-bottom: 24px; flex-wrap: wrap; }
 .operations-heading h2 { font-size: 20px; margin: 0; }
 .operations-columns { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 32px; }

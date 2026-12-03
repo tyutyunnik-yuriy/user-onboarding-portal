@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Портал администратора</title>
     <link rel="stylesheet" href="/styles.css?v=system-users-nav-20261024" />
-    <link rel="stylesheet" href="/workspace.css?v=dashboard-alignment-final-20261203" />
+    <link rel="stylesheet" href="/workspace.css?v=audit-remediation-20261203" />
   </head>
   <body>
     <header class="topbar">
@@ -93,12 +93,12 @@
           <section class="dashboard-chart panel" aria-labelledby="requestChartTitle">
             <div class="chart-heading">
               <div>
-                <p class="eyebrow">Выполненные заявки · по дате приёма / увольнения</p>
+                <p class="eyebrow" id="requestChartBasis">Выполненные заявки · по дате приёма / увольнения</p>
                 <h2 id="requestChartTitle">Динамика приёма и увольнения</h2>
               </div>
               <div class="chart-heading-actions">
                 <div class="all-time-indicator" aria-label="Принятые и уволенные сотрудники за весь период">
-                  <span class="all-time-title">За весь период</span>
+                  <span class="all-time-title">Подтверждено отчётами</span>
                   <span class="all-time-value hired"><i class="legend-swatch hired"></i>Принято <strong id="allTimeHired">0</strong></span>
                   <span class="all-time-value dismissed"><i class="legend-swatch dismissed"></i>Уволено <strong id="allTimeDismissed">0</strong></span>
                 </div>
@@ -117,7 +117,7 @@
             <div class="chart-heading workforce-heading">
               <div>
                 <p class="eyebrow">За весь период</p>
-                <h2 id="workforceChartTitle">Приём и увольнение по бизнес-юнитам</h2>
+                <h2 id="workforceChartTitle">Подтверждённые приёмы и увольнения по бизнес-юнитам</h2>
               </div>
               <div class="workforce-legend" aria-label="Обозначения графика">
                 <span><i class="legend-swatch hired"></i>Принято <strong id="hiredTotal">0</strong></span>
@@ -428,7 +428,7 @@
     <div id="requestToastRegion" class="toast-region" aria-live="polite" aria-atomic="false"></div>
 
     <script src="/vendor/lucide.min.js?v=20261203"></script>
-    <script src="/dashboard-model.js?v=20261203"></script>
-    <script src="/admin.js?v=dashboard-alignment-20261203"></script>
+    <script src="/dashboard-model.js?v=audit-remediation-20261203"></script>
+    <script src="/admin.js?v=audit-remediation-20261203"></script>
   </body>
 </html>

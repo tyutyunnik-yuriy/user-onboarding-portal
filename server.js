@@ -1870,7 +1870,7 @@ server.keepAliveTimeout = 5000;
 server.maxRequestsPerSocket = 100;
 server.on("clientError", (_error, socket) => { if (socket.writable) socket.end("HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n"); });
 
-if (IS_PRODUCTION && (UNSAFE_ADMIN_PASSWORDS.has(ADMIN_PASSWORD) || ADMIN_PASSWORD.length < 15 || ADMIN_PASSWORD.length > PASSWORD_MAX_LENGTH)) {
+if (IS_PRODUCTION && (UNSAFE_ADMIN_PASSWORDS.has(ADMIN_PASSWORD) || validateNewPassword(ADMIN_PASSWORD, ADMIN_USER))) {
   console.error("");
   console.error("Для production-запуска задайте надежный ADMIN_PASSWORD.");
   console.error("Пример: ADMIN_PASSWORD='long-random-password' docker compose up -d");
