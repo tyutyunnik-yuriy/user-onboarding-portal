@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node scripts/check-project.js && node scripts/test-security-unit.js && node scripts/test-dashboard.js",
+    "test": "node scripts/check-project.js && node scripts/test-security-unit.js && node scripts/test-dashboard.js && node scripts/test-i18n.js",
+    "test:i18n": "node scripts/test-i18n.js",
     "test:integration": "node scripts/test-full-regression.js",
     "test:roles": "node scripts/test-portal-roles.js",
     "test:security": "node scripts/test-security.js",

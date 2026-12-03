@@ -762,3 +762,47 @@ body:has(.system-nav-button.active) .portal-navigation a[href="/admin.html"] { b
 #requestQueueSummary dd { margin: 0; font-weight: 600; white-space: nowrap; }
 @media (max-width: 1000px) { .operations-columns { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 600px) { .operations-columns { grid-template-columns: 1fr; gap: 24px; } }
+.language-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.language-picker button,
+.topbar nav .language-picker button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 36px;
+  min-height: 32px;
+  height: 32px;
+  width: 36px;
+  min-width: 36px;
+  padding: 7px 5px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #39534b;
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow: none;
+  transform: none;
+}
+.language-picker button img { display: block; width: 24px; height: 16px; border-radius: 2px; object-fit: cover; }
+.language-picker button[aria-pressed="true"],
+.topbar nav .language-picker button[aria-pressed="true"] {
+  background: #e8f5ef;
+  border-color: #147d65;
+  color: #fff;
+}
+.language-picker button:hover { background: #edf1ef; }
+.language-picker button:focus-visible {
+  outline: 2px solid #147d65;
+  outline-offset: 3px;
+}
+.portal-navigation .language-picker { margin: 8px 0; }
+@media (pointer: coarse) {
+  .language-picker button,
+  .topbar nav .language-picker button { min-height: 44px; height: 44px; width: 44px; min-width: 44px; flex-basis: 44px; }
+}

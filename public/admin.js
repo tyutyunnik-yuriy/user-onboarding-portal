@@ -1,15 +1,15 @@
 const statusLabels = {
-  new: "Новая",
-  in_progress: "В работе",
-  approved: "Согласована",
-  rejected: "Отклонена",
-  done: "Выполнена"
+  new: I18n.t("Новая"),
+  in_progress: I18n.t("В работе"),
+  approved: I18n.t("Согласована"),
+  rejected: I18n.t("Отклонена"),
+  done: I18n.t("Выполнена")
 };
 
 const typeLabels = {
-  onboarding: "Подключение",
-  offboarding: "Увольнение",
-  permissions: "Изменение прав"
+  onboarding: I18n.t("Подключение"),
+  offboarding: I18n.t("Увольнение"),
+  permissions: I18n.t("Изменение прав")
 };
 
 const requestTypeIcons = {
@@ -108,12 +108,12 @@ let requestsInitialized = false;
 let knownRequestIds = new Set();
 const employeesPerPage = 10;
 let dictionaryTypes = {
-  departments: "Отделы",
-  positions: "Должности",
-  subdivisions: "Бизнес-юниты",
-  managers: "Руководители",
-  accessLevels: "Уровни доступа",
-  systems: "Системы"
+  departments: I18n.t("Отделы"),
+  positions: I18n.t("Должности"),
+  subdivisions: I18n.t("Бизнес-юниты"),
+  managers: I18n.t("Руководители"),
+  accessLevels: I18n.t("Уровни доступа"),
+  systems: I18n.t("Системы")
 };
 const dictionaryIcons = {
   departments: "network",
@@ -124,28 +124,28 @@ const dictionaryIcons = {
   systems: "monitor-cog"
 };
 const dictionaryAddLabels = {
-  departments: "Добавить отдел",
-  positions: "Добавить должность",
-  subdivisions: "Добавить бизнес-юнит",
-  managers: "Добавить руководителя",
-  accessLevels: "Добавить уровень доступа",
-  systems: "Добавить систему"
+  departments: I18n.t("Добавить отдел"),
+  positions: I18n.t("Добавить должность"),
+  subdivisions: I18n.t("Добавить бизнес-юнит"),
+  managers: I18n.t("Добавить руководителя"),
+  accessLevels: I18n.t("Добавить уровень доступа"),
+  systems: I18n.t("Добавить систему")
 };
 const dictionarySaveLabels = {
-  departments: "Сохранить отдел",
-  positions: "Сохранить должность",
-  subdivisions: "Сохранить бизнес-юнит",
-  managers: "Сохранить руководителя",
-  accessLevels: "Сохранить уровень доступа",
-  systems: "Сохранить систему"
+  departments: I18n.t("Сохранить отдел"),
+  positions: I18n.t("Сохранить должность"),
+  subdivisions: I18n.t("Сохранить бизнес-юнит"),
+  managers: I18n.t("Сохранить руководителя"),
+  accessLevels: I18n.t("Сохранить уровень доступа"),
+  systems: I18n.t("Сохранить систему")
 };
 const dictionaryValueLabels = {
-  departments: "Название отдела *",
-  positions: "Название должности *",
-  subdivisions: "Название бизнес-юнита *",
-  managers: "Руководитель",
-  accessLevels: "Название уровня доступа *",
-  systems: "Название системы *"
+  departments: I18n.t("Название отдела *"),
+  positions: I18n.t("Название должности *"),
+  subdivisions: I18n.t("Название бизнес-юнита *"),
+  managers: I18n.t("Руководитель"),
+  accessLevels: I18n.t("Название уровня доступа *"),
+  systems: I18n.t("Название системы *")
 };
 let dictionaryView = "directory";
 
@@ -211,11 +211,11 @@ async function api(path, options = {}) {
   });
   const result = await response.json();
   if (!response.ok) {
-    const message = result.error || result.errors?.join(". ") || "Ошибка";
+    const message = result.error || result.errors?.join(". ") || I18n.t("Ошибка");
     if (message === "API route not found") {
-      throw new Error("Сервер запущен старой версией. Перезапустите сервер и обновите страницу.");
+      throw new Error(I18n.t("Сервер запущен старой версией. Перезапустите сервер и обновите страницу."));
     }
-    throw new Error(message);
+    throw new Error(result.errors?.map((error) => I18n.error(error)).join(". ") || I18n.error(message));
   }
   return result;
 }
@@ -228,7 +228,7 @@ async function checkAuth() {
 
 async function showAdmin(user) {
   if (!["admin", "viewer"].includes(user?.role)) {
-    loginMessage.textContent = "Эта роль не имеет доступа к порталу. Откройте страницу подачи заявки.";
+    loginMessage.textContent = I18n.t("Эта роль не имеет доступа к порталу. Откройте страницу подачи заявки.");
     logoutButton.classList.remove("hidden");
     return;
   }
@@ -251,12 +251,12 @@ async function loadPortalUsers() {
   renderPortalUsers();
   try {
     const audit = await api("/api/admin/audit-events");
-    const actions = { "login.succeeded": "Вход в портал", "login.failed": "Неудачный вход", logout: "Выход", "request.created": "Создана заявка", "employee.created": "Добавлен сотрудник", "employee.updated": "Обновлён сотрудник", "dictionary.created": "Добавлена запись справочника", "dictionary.updated": "Изменён справочник", "portal-user.created": "Создан пользователь", "portal-user.updated": "Изменены права пользователя" };
+    const actions = { "login.succeeded": I18n.t("Вход в портал"), "login.failed": I18n.t("Неудачный вход"), logout: I18n.t("Выход"), "request.created": I18n.t("Создана заявка"), "employee.created": I18n.t("Добавлен сотрудник"), "employee.updated": I18n.t("Обновлён сотрудник"), "dictionary.created": I18n.t("Добавлена запись справочника"), "dictionary.updated": I18n.t("Изменён справочник"), "portal-user.created": I18n.t("Создан пользователь"), "portal-user.updated": I18n.t("Изменены права пользователя") };
     document.querySelector("#auditEventsList").innerHTML = (audit.events || []).map((event) => {
-      const label = actions[event.action] || (event.action.startsWith("request.") ? `Статус заявки: ${statusLabels[event.action.slice(8)] || event.action}` : event.action);
+      const label = actions[event.action] || (event.action.startsWith("request.") ? I18n.html`Статус заявки: ${statusLabels[event.action.slice(8)] || event.action}` : event.action);
       const actor = event.actor.includes(":") ? event.actor.split(":").slice(1).join(":") : event.actor;
-      return `<li><time>${escapeHtml(new Date(event.at).toLocaleString("ru-RU"))}</time><strong>${escapeHtml(label)}</strong><span>${escapeHtml(actor)}</span></li>`;
-    }).join("") || "<li>Событий пока нет</li>";
+      return `<li><time>${escapeHtml(new Date(event.at).toLocaleString(I18n.locale))}</time><strong>${escapeHtml(label)}</strong><span>${escapeHtml(actor)}</span></li>`;
+    }).join("") || I18n.html("<li>Событий пока нет</li>");
   } catch (error) {
     document.querySelector("#auditEventsList").textContent = error.message;
   }
@@ -269,29 +269,29 @@ function renderPortalUsers() {
           (user) => `
             <article class="portal-user-row">
               <span class="portal-user-icon"><i data-lucide="${user.role === "admin" ? "shield-check" : "eye"}" aria-hidden="true"></i></span>
-              <div><strong>${escapeHtml(user.username)}</strong><span>${escapeHtml(portalRoleLabel(user.role))} · ${user.status === "disabled" ? "Отключён" : "Активен"}</span></div>
-              ${user.source === "environment" ? '<span class="portal-user-role role-admin">Полный доступ</span>' : `<details><summary aria-label="Редактировать ${escapeHtml(user.username)}">Редактировать</summary>
+              <div><strong>${escapeHtml(user.username)}</strong><span>${escapeHtml(portalRoleLabel(user.role))} · ${user.status === "disabled" ? I18n.t("Отключён") : I18n.t("Активен")}</span></div>
+              ${user.source === "environment" ? I18n.html('<span class="portal-user-role role-admin">Полный доступ</span>') : I18n.html`<details><summary aria-label="Редактировать ${escapeHtml(user.username)}">Редактировать</summary>
                 <form data-portal-edit="${escapeHtml(user.id)}">
                   <label>Права<select name="role">${["viewer", "requester", "admin"].map((role) => `<option value="${role}" ${user.role === role ? "selected" : ""}>${portalRoleLabel(role)}</option>`).join("")}</select></label>
                   <label>Telegram User ID<input name="telegramUserId" inputmode="numeric" pattern="[1-9][0-9]*" value="${escapeHtml(user.telegramUserId || "")}" /></label>
                   <label>Статус<select name="status"><option value="active">Активен</option><option value="disabled" ${user.status === "disabled" ? "selected" : ""}>Отключён</option></select></label>
                   <div class="portal-user-actions">
                     <button type="submit"><i data-lucide="check" aria-hidden="true"></i>Сохранить</button>
-                    <button class="secondary" type="button" data-portal-toggle="${escapeHtml(user.id)}"><i data-lucide="${user.status === "disabled" ? "rotate-ccw" : "user-round-x"}" aria-hidden="true"></i>${user.status === "disabled" ? "Восстановить" : "Отключить"}</button>
+                    <button class="secondary" type="button" data-portal-toggle="${escapeHtml(user.id)}"><i data-lucide="${user.status === "disabled" ? "rotate-ccw" : "user-round-x"}" aria-hidden="true"></i>${user.status === "disabled" ? I18n.t("Восстановить") : I18n.t("Отключить")}</button>
                   </div>
                 </form>
               </details>`}
-              ${user.source === "environment" ? '<small>Системная учётная запись</small>' : ""}
+              ${user.source === "environment" ? I18n.html('<small>Системная учётная запись</small>') : ""}
             </article>
           `
         )
         .join("")
-    : '<p class="meta">Дополнительных пользователей пока нет</p>';
+    : I18n.html('<p class="meta">Дополнительных пользователей пока нет</p>');
   window.lucide?.createIcons();
 }
 
 function portalRoleLabel(role) {
-  return { admin: "Администратор", requester: "Подача заявок", viewer: "Только просмотр" }[role] || "Неизвестная роль";
+  return { admin: I18n.t("Администратор"), requester: I18n.t("Подача заявок"), viewer: I18n.t("Только просмотр") }[role] || I18n.t("Неизвестная роль");
 }
 
 async function savePortalUser(editForm, toggle = false) {
@@ -304,7 +304,7 @@ async function savePortalUser(editForm, toggle = false) {
   try {
     await api(`/api/admin/portal-users/${encodeURIComponent(editForm.dataset.portalEdit)}`, { method: "PATCH", body: JSON.stringify(payload) });
     await loadPortalUsers();
-    portalUserMessage.textContent = "Пользователь сохранён";
+    portalUserMessage.textContent = I18n.t("Пользователь сохранён");
   } catch (error) {
     portalUserMessage.textContent = error.message;
   }
@@ -324,15 +324,15 @@ portalUsersList.addEventListener("click", (event) => {
 function syncPortalRoleDescription() {
   const admin = portalUserForm.elements.role.value === "admin";
   portalRoleDescription.innerHTML = admin
-    ? '<i data-lucide="shield-check" aria-hidden="true"></i><span>Полный доступ, включая изменение данных и создание пользователей портала.</span>'
+    ? I18n.html('<i data-lucide="shield-check" aria-hidden="true"></i><span>Полный доступ, включая изменение данных и создание пользователей портала.</span>')
     : portalUserForm.elements.role.value === "requester"
-    ? '<i data-lucide="file-plus-2" aria-hidden="true"></i><span>Подача заявок без доступа к административному порталу.</span>'
-    : '<i data-lucide="eye" aria-hidden="true"></i><span>Может просматривать заявки, сотрудников и справочники без права изменения.</span>';
+    ? I18n.html('<i data-lucide="file-plus-2" aria-hidden="true"></i><span>Подача заявок без доступа к административному порталу.</span>')
+    : I18n.html('<i data-lucide="eye" aria-hidden="true"></i><span>Может просматривать заявки, сотрудников и справочники без права изменения.</span>');
   window.lucide?.createIcons();
 }
 
 function requestTitle(item) {
-  return item.fullName || item.employeeName || item.employeeEmail || "Без имени";
+  return item.fullName || item.employeeName || item.employeeEmail || I18n.t("Без имени");
 }
 
 function showRequestToast(newRequests) {
@@ -340,9 +340,9 @@ function showRequestToast(newRequests) {
   toast.className = "request-toast";
   const message =
     newRequests.length === 1
-      ? `Новая заявка: ${typeLabels[newRequests[0].requestType] || "Заявка"} — ${requestTitle(newRequests[0])}`
-      : `Добавлено новых заявок: ${newRequests.length}`;
-  toast.innerHTML = `
+      ? I18n.html`Новая заявка: ${typeLabels[newRequests[0].requestType] || I18n.t("Заявка")} — ${requestTitle(newRequests[0])}`
+      : I18n.html`Добавлено новых заявок: ${newRequests.length}`;
+  toast.innerHTML = I18n.html`
     <span class="toast-icon"><i data-lucide="bell-ring" aria-hidden="true"></i></span>
     <div><strong>Список обновлён</strong><span>${escapeHtml(message)}</span></div>
     <button type="button" aria-label="Закрыть уведомление"><i data-lucide="x" aria-hidden="true"></i></button>
@@ -357,7 +357,7 @@ function showRequestToast(newRequests) {
 function showStatusToast(title, message, tone = "success") {
   const toast = document.createElement("div");
   toast.className = `request-toast ${tone}`;
-  toast.innerHTML = `
+  toast.innerHTML = I18n.html`
     <span class="toast-icon"><i data-lucide="${tone === "error" ? "circle-alert" : "circle-check-big"}" aria-hidden="true"></i></span>
     <div><strong>${escapeHtml(title)}</strong><span>${escapeHtml(message)}</span></div>
     <button type="button" aria-label="Закрыть уведомление"><i data-lucide="x" aria-hidden="true"></i></button>
@@ -375,8 +375,8 @@ function startRequestPolling() {
     if (requestPollBusy || document.hidden) return;
     requestPollBusy = true;
     loadRequests({ notifyNew: true }).then(() => { requestPollFailed = false; }).catch((error) => {
-      document.querySelector("#dashboardUpdated").textContent = "Нет связи · данные могут быть устаревшими";
-      if (!requestPollFailed) showStatusToast("Автообновление недоступно", error.message, "error");
+      document.querySelector("#dashboardUpdated").textContent = I18n.t("Нет связи · данные могут быть устаревшими");
+      if (!requestPollFailed) showStatusToast(I18n.t("Автообновление недоступно"), error.message, "error");
       requestPollFailed = true;
     }).finally(() => { requestPollBusy = false; });
   }, 5000);
@@ -427,7 +427,7 @@ function chartBuckets(period) {
     return Array.from({ length: 12 }, (_, index) => ({
       start: new Date(now.getFullYear(), index, 1),
       end: new Date(now.getFullYear(), index + 1, 1),
-      label: new Date(now.getFullYear(), index, 1).toLocaleDateString("ru-RU", { month: "short" })
+      label: new Date(now.getFullYear(), index, 1).toLocaleDateString(I18n.locale, { month: "short" })
     }));
   }
 
@@ -439,7 +439,7 @@ function chartBuckets(period) {
       start.setDate(first.getDate() + index);
       const end = new Date(start);
       end.setDate(start.getDate() + 1);
-      return { start, end, label: start.toLocaleDateString("ru-RU", { weekday: "short" }) };
+      return { start, end, label: start.toLocaleDateString(I18n.locale, { weekday: "short" }) };
     });
   }
 
@@ -456,7 +456,7 @@ function chartBuckets(period) {
       return {
         start,
         end,
-        label: `${start.toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" })}-${last.toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" })}`
+        label: `${start.toLocaleDateString(I18n.locale, { day: "2-digit", month: "2-digit" })}-${last.toLocaleDateString(I18n.locale, { day: "2-digit", month: "2-digit" })}`
       };
     });
   }
@@ -501,7 +501,7 @@ function renderDashboard() {
   requestChart.style.gridTemplateColumns = `repeat(${buckets.length}, minmax(0, 1fr))`;
   requestChart.innerHTML = buckets
     .map(
-      (bucket) => `
+      (bucket) => I18n.html`
         <div class="chart-column" aria-label="${escapeHtml(bucket.label)}: принято ${bucket.hired}, уволено ${bucket.dismissed}">
           <span class="chart-values"><b class="hired">${bucket.hired}</b><b class="dismissed">${bucket.dismissed}</b></span>
           <span class="chart-bar-track grouped">
@@ -516,8 +516,8 @@ function renderDashboard() {
   applyChartDimensions(requestChart);
   const hiredInPeriod = buckets.reduce((sum, bucket) => sum + bucket.hired, 0);
   const dismissedInPeriod = buckets.reduce((sum, bucket) => sum + bucket.dismissed, 0);
-  requestChart.setAttribute("aria-label", `За выбранный период принято: ${hiredInPeriod}. Уволено: ${dismissedInPeriod}`);
-  document.querySelector("#requestChartBasis").textContent = dashboardPeriod === "day" ? "Сегодня · по времени подтверждения выполнения" : "Выполненные заявки · по дате приёма / увольнения";
+  requestChart.setAttribute("aria-label", I18n.html`За выбранный период принято: ${hiredInPeriod}. Уволено: ${dismissedInPeriod}`);
+  document.querySelector("#requestChartBasis").textContent = dashboardPeriod === "day" ? I18n.t("Сегодня · по времени подтверждения выполнения") : I18n.t("Выполненные заявки · по дате приёма / увольнения");
   renderWorkforceCharts();
 }
 
@@ -525,19 +525,19 @@ function renderOperationsSummary() {
   const summary = window.DashboardModel.summarize(requests);
   const rows = (entries, counts) => entries.map(([key, label]) => `<div class="report-count-row report-${key}"><span>${label}</span><strong>${counts[key]}</strong><span class="report-count-track"><i data-chart-width="${requests.length ? counts[key] / requests.length * 100 : 0}"></i></span></div>`).join("");
   const types = document.querySelector("#requestTypeBreakdown");
-  types.innerHTML = rows([["onboarding", "Подключение"], ["offboarding", "Увольнение"], ["permissions", "Изменение прав"]], summary.types);
+  types.innerHTML = rows([["onboarding", I18n.t("Подключение")], ["offboarding", I18n.t("Увольнение")], ["permissions", I18n.t("Изменение прав")]], summary.types);
   const statuses = document.querySelector("#requestStatusBreakdown");
-  statuses.innerHTML = rows([["new", "Новые"], ["in_progress", "В работе"], ["approved", "Согласованы"], ["done", "Выполнены"], ["rejected", "Отклонены"]], summary.statuses);
+  statuses.innerHTML = rows([["new", I18n.t("Новые")], ["in_progress", I18n.t("В работе")], ["approved", I18n.t("Согласованы")], ["done", I18n.t("Выполнены")], ["rejected", I18n.t("Отклонены")]], summary.statuses);
   applyChartDimensions(types);
   applyChartDimensions(statuses);
   document.querySelector("#requestQueueSummary").innerHTML = [
-    ["Всего открытых", summary.open],
-    ["Выполнены ранее без отчёта", summary.legacyDone],
-    ["Открыты 7 дней и дольше", summary.olderThan7Days],
-    ["Возраст старейшей", summary.oldestDays === null ? "—" : `${summary.oldestDays} дн.`],
-    ["Медиана выполнения", summary.medianHours === null ? "—" : `${summary.medianHours.toLocaleString("ru-RU", { maximumFractionDigits: 1 })} ч`]
+    [I18n.t("Всего открытых"), summary.open],
+    [I18n.t("Выполнены ранее без отчёта"), summary.legacyDone],
+    [I18n.t("Открыты 7 дней и дольше"), summary.olderThan7Days],
+    [I18n.t("Возраст старейшей"), summary.oldestDays === null ? "—" : I18n.html`${summary.oldestDays} дн.`],
+    [I18n.t("Медиана выполнения"), summary.medianHours === null ? "—" : I18n.html`${summary.medianHours.toLocaleString(I18n.locale, { maximumFractionDigits: 1 })} ч`]
   ].map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("");
-  document.querySelector("#dashboardUpdated").textContent = `Обновлено ${new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}`;
+  document.querySelector("#dashboardUpdated").textContent = I18n.html`Обновлено ${new Date().toLocaleTimeString(I18n.locale, { hour: "2-digit", minute: "2-digit" })}`;
 }
 
 function completedByBusinessUnit(requestType) {
@@ -545,12 +545,12 @@ function completedByBusinessUnit(requestType) {
   requests
     .filter((item) => item.requestType === requestType && window.DashboardModel.effectiveEvent(item))
     .forEach((item) => {
-      const businessUnit = String(item.subdivision || item.department || "Не указан").trim() || "Не указан";
+      const businessUnit = String(item.subdivision || item.department || I18n.t("Не указан")).trim() || I18n.t("Не указан");
       totals.set(businessUnit, (totals.get(businessUnit) || 0) + 1);
     });
   return [...totals.entries()]
     .map(([label, count]) => ({ label, count }))
-    .sort((left, right) => right.count - left.count || left.label.localeCompare(right.label, "ru"));
+    .sort((left, right) => right.count - left.count || left.label.localeCompare(right.label, I18n.locale));
 }
 
 function renderWorkforceCharts() {
@@ -563,16 +563,16 @@ function renderWorkforceCharts() {
 
   const hiredMap = new Map(hired.map((item) => [item.label, item.count]));
   const dismissedMap = new Map(dismissed.map((item) => [item.label, item.count]));
-  const businessUnits = [...new Set([...hiredMap.keys(), ...dismissedMap.keys()])].sort((left, right) => left.localeCompare(right, "ru"));
+  const businessUnits = [...new Set([...hiredMap.keys(), ...dismissedMap.keys()])].sort((left, right) => left.localeCompare(right, I18n.locale));
   if (businessUnits.length === 0) {
-    workforceChart.innerHTML = '<p class="chart-empty">Подтверждённых выполнений с отчётом пока нет</p>';
+    workforceChart.innerHTML = I18n.html('<p class="chart-empty">Подтверждённых выполнений с отчётом пока нет</p>');
     return;
   }
 
   const maximum = Math.max(1, ...hiredMap.values(), ...dismissedMap.values());
   const organizationMaximum = Math.max(hiredTotal, dismissedTotal, maximum, 1);
   const organizationBalance = hiredTotal - dismissedTotal;
-  const organizationRow = `
+  const organizationRow = I18n.html`
     <div class="comparison-row organization-total">
       <strong class="comparison-label">Вся организация</strong>
       <div class="comparison-bars">
@@ -595,7 +595,7 @@ function renderWorkforceCharts() {
       const hiredCount = hiredMap.get(businessUnit) || 0;
       const dismissedCount = dismissedMap.get(businessUnit) || 0;
       const balance = hiredCount - dismissedCount;
-      return `
+      return I18n.html`
         <div class="comparison-row">
           <strong class="comparison-label" title="${escapeHtml(businessUnit)}">${escapeHtml(businessUnit)}</strong>
           <div class="comparison-bars">
@@ -617,7 +617,7 @@ function renderWorkforceCharts() {
     .join("");
   workforceChart.innerHTML = organizationRow + businessUnitRows;
   applyChartDimensions(workforceChart);
-  workforceChart.setAttribute("aria-label", `Принято сотрудников: ${hiredTotal}. Уволено сотрудников: ${dismissedTotal}`);
+  workforceChart.setAttribute("aria-label", I18n.html`Принято сотрудников: ${hiredTotal}. Уволено сотрудников: ${dismissedTotal}`);
 }
 
 function applyChartDimensions(root) {
@@ -649,7 +649,7 @@ function renderRequests({ preserveEditing = false } = {}) {
 
   if (filtered.length === 0) {
     if (preserveEditing && requestList.querySelector(`[data-request-id="${expandedRequestId}"]`)) return;
-    requestList.innerHTML = '<div class="panel">Заявок пока нет</div>';
+    requestList.innerHTML = I18n.html('<div class="panel">Заявок пока нет</div>');
     return;
   }
 
@@ -696,7 +696,7 @@ async function loadEmployees() {
 async function loadDictionaries() {
   const result = await api("/api/admin/dictionaries");
   dictionaries = result.dictionaries;
-  dictionaryTypes = result.types || dictionaryTypes;
+  dictionaryTypes = result.types ? Object.fromEntries(Object.entries(result.types).map(([key, label]) => [key, I18n.t(label)])) : dictionaryTypes;
   renderDictionaries();
   renderDictionaryDependencyMap();
   fillEmployeeDictionarySelects();
@@ -710,7 +710,7 @@ async function loadDictionaries() {
 function fillEmployeeDictionarySelects() {
   employeeDictionarySelects.forEach((select) => {
     if (select.dataset.employeeDictionary === "positions" || select.dataset.employeeDictionary === "departments") return;
-    const first = select.querySelector("option")?.outerHTML || '<option value="">Выберите</option>';
+    const first = select.querySelector("option")?.outerHTML || I18n.html('<option value="">Выберите</option>');
     const current = select.value;
     const values = dictionaries[select.dataset.employeeDictionary] || [];
     select.innerHTML = first + values.filter((item) => item.status !== "archived").map(optionHtml).join("");
@@ -761,7 +761,7 @@ function metadataSubdivisions(metadata = {}) {
 
 function fillEmployeePositionSelect(selected = employeeForm.elements.position.value) {
   const select = employeeForm.elements.position;
-  const first = select.querySelector("option")?.outerHTML || '<option value="">Выберите должность</option>';
+  const first = select.querySelector("option")?.outerHTML || I18n.html('<option value="">Выберите должность</option>');
   const values = positionsForDepartment(employeeForm.elements.department.value);
   const selectedExists = values.some((item) => item.value === selected);
   const fallbackOption =
@@ -774,7 +774,7 @@ function fillEmployeePositionSelect(selected = employeeForm.elements.position.va
 
 function fillEmployeeDepartmentSelect(selected = employeeForm.elements.department.value) {
   const select = employeeForm.elements.department;
-  const first = '<option value="">Выберите отдел</option>';
+  const first = I18n.html('<option value="">Выберите отдел</option>');
   const values = departmentsForSubdivision(employeeForm.elements.subdivision.value);
   select.innerHTML = first + values.map(optionHtml).join("");
   if ([...select.options].some((option) => option.value === selected)) {
@@ -792,7 +792,7 @@ function fillEmployeeSystemCheckboxes(selected = []) {
   const existing = new Set(systems.map((item) => item.value));
   const selectedOutsideSubdivision = selected
     .filter((value) => !existing.has(value))
-    .map((value) => ({ value, metadata: { subdivision: "уже назначено" }, status: "active" }));
+    .map((value) => ({ value, metadata: { subdivision: I18n.t("уже назначено") }, status: "active" }));
   const visibleSystems = [...systems, ...selectedOutsideSubdivision];
   employeeSystemsGroup.innerHTML = visibleSystems.length
     ? visibleSystems
@@ -805,20 +805,20 @@ function fillEmployeeSystemCheckboxes(selected = []) {
               ${escapeHtml(item.value)}
               ${
                 selectedOutsideSubdivision.some((system) => system.value === item.value)
-                  ? '<span class="meta"> уже назначено вне набора бизнес-юнита</span>'
+                  ? I18n.html('<span class="meta"> уже назначено вне набора бизнес-юнита</span>')
                   : ""
               }
             </label>
           `
         )
         .join("")
-    : '<p class="meta">В справочнике систем пока нет активных значений</p>';
+    : I18n.html('<p class="meta">В справочнике систем пока нет активных значений</p>');
 }
 
 function fillSubdivisionSelect() {
   const select = dictionaryForm.elements.subdivision;
   if (!select) return;
-  const first = '<option value="">Выберите бизнес-юнит</option>';
+  const first = I18n.html('<option value="">Выберите бизнес-юнит</option>');
   const current = select.value;
   const values = dictionaries.subdivisions || [];
   select.innerHTML = first + values.filter((item) => item.status !== "archived").map(optionHtml).join("");
@@ -843,7 +843,7 @@ function fillSystemSubdivisionCheckboxes(selected = []) {
           `
         )
         .join("")
-    : '<p class="meta">Сначала добавьте бизнес-юниты</p>';
+    : I18n.html('<p class="meta">Сначала добавьте бизнес-юниты</p>');
 }
 
 function fillBusinessUnitCheckboxes(group, selected = []) {
@@ -862,7 +862,7 @@ function fillBusinessUnitCheckboxes(group, selected = []) {
           `
         )
         .join("")
-    : '<p class="meta">Сначала добавьте бизнес-юниты</p>';
+    : I18n.html('<p class="meta">Сначала добавьте бизнес-юниты</p>');
 }
 
 function fillManagerBusinessUnitCheckboxes(selected = []) {
@@ -884,12 +884,12 @@ function fillManagerBusinessUnitCheckboxes(selected = []) {
           `
         )
         .join("")
-    : '<p class="meta">Основной бизнес-юнит уже входит в зону ответственности</p>';
+    : I18n.html('<p class="meta">Основной бизнес-юнит уже входит в зону ответственности</p>');
 }
 
 function fillDictionaryDepartmentSelect() {
   const select = dictionaryForm.elements.department;
-  const first = '<option value="">Выберите отдел</option>';
+  const first = I18n.html('<option value="">Выберите отдел</option>');
   const current = select.value;
   const values = dictionaries.departments || [];
   select.innerHTML = first + values.filter((item) => item.status !== "archived").map(optionHtml).join("");
@@ -920,7 +920,7 @@ function renderEmployees() {
       employee.subdivision,
       employee.position,
       employee.manager,
-      employee.isDepartmentManager ? "руководитель отдела" : "",
+      employee.isDepartmentManager ? I18n.t("руководитель отдела") : "",
       employee.accessLevel,
       employee.systems?.join(", ")
     ].join(" ");
@@ -928,7 +928,7 @@ function renderEmployees() {
   });
 
   if (filtered.length === 0) {
-    employeeList.innerHTML = '<div class="panel">Сотрудников пока нет</div>';
+    employeeList.innerHTML = I18n.html('<div class="panel">Сотрудников пока нет</div>');
     return;
   }
 
@@ -947,8 +947,8 @@ function renderEmployees() {
 function renderEmployeeHierarchy(items) {
   const businessUnits = new Map();
   items.forEach((employee) => {
-    const businessUnit = employee.subdivision || "Без бизнес-юнита";
-    const department = employee.department || "Без отдела";
+    const businessUnit = employee.subdivision || I18n.t("Без бизнес-юнита");
+    const department = employee.department || I18n.t("Без отдела");
     if (!businessUnits.has(businessUnit)) businessUnits.set(businessUnit, new Map());
     const departments = businessUnits.get(businessUnit);
     if (!departments.has(department)) departments.set(department, []);
@@ -958,7 +958,7 @@ function renderEmployeeHierarchy(items) {
   return `<div class="employee-hierarchy">
     ${[...businessUnits.entries()]
       .map(
-        ([businessUnit, departments]) => `
+        ([businessUnit, departments]) => I18n.html`
           <details class="employee-business-unit" open>
             <summary class="employee-business-unit-heading">
               <span class="hierarchy-icon"><i data-lucide="building-2" aria-hidden="true"></i></span>
@@ -1009,7 +1009,7 @@ function moveEmployeeFormToCard(card) {
 }
 
 function renderEmployeeCard(employee) {
-  const statusLabel = employee.status === "dismissed" ? "Отключен" : "Активен";
+  const statusLabel = employee.status === "dismissed" ? I18n.t("Отключен") : I18n.t("Активен");
   const statusIcon = employee.status === "dismissed" ? "user-round-x" : "circle-check";
   const expanded = expandedEmployeeId === employee.id;
   return `
@@ -1019,7 +1019,7 @@ function renderEmployeeCard(employee) {
           <p class="employee-state"><i data-lucide="${employee.status === "dismissed" ? "user-round-minus" : "user-round-check"}" aria-hidden="true"></i>${statusLabel}</p>
           <span class="employee-name-line">
             <strong>${escapeHtml(employee.fullName)}</strong>
-            ${employee.isDepartmentManager ? '<span class="manager-badge"><i data-lucide="crown" aria-hidden="true"></i>Руководитель</span>' : ""}
+            ${employee.isDepartmentManager ? I18n.html('<span class="manager-badge"><i data-lucide="crown" aria-hidden="true"></i>Руководитель</span>') : ""}
           </span>
           <span class="meta">${escapeHtml(employee.position)} · ${escapeHtml(employee.department)} · ${escapeHtml(employee.subdivision || "—")}</span>
         </div>
@@ -1028,23 +1028,23 @@ function renderEmployeeCard(employee) {
       </button>
       ${
         expanded
-          ? `
+          ? I18n.html`
             <div class="employee-expanded">
               <div class="details">
-                ${detail("Телефон", employee.phone || "—")}
+                ${detail(I18n.t("Телефон"), employee.phone || "—")}
                 ${detail("Telegram", employee.telegramChatId || "—")}
-                ${detail("Бизнес-юнит", employee.subdivision || "—")}
-                ${detail("Руководитель", employee.manager)}
-                ${detail("Роль", employee.isDepartmentManager ? "Руководитель отдела" : "Сотрудник")}
-                ${employee.isDepartmentManager ? detail("Отвечает за бизнес-юниты", employee.managedSubdivisions?.join(", ") || "—") : ""}
-                ${detail("Уровень доступа", employee.accessLevel || "—")}
-                ${detail("Системы", employee.systems?.join(", ") || "—")}
+                ${detail(I18n.t("Бизнес-юнит"), employee.subdivision || "—")}
+                ${detail(I18n.t("Руководитель"), employee.manager)}
+                ${detail(I18n.t("Роль"), employee.isDepartmentManager ? I18n.t("Руководитель отдела") : I18n.t("Сотрудник"))}
+                ${employee.isDepartmentManager ? detail(I18n.t("Отвечает за бизнес-юниты"), employee.managedSubdivisions?.join(", ") || "—") : ""}
+                ${detail(I18n.t("Уровень доступа"), employee.accessLevel || "—")}
+                ${detail(I18n.t("Системы"), employee.systems?.join(", ") || "—")}
                 ${detail("ID", employee.id)}
               </div>
               <div class="status-controls">
                 <button type="button" data-edit-employee="${employee.id}">Редактировать</button>
                 <button class="secondary" type="button" data-toggle-employee="${employee.id}">
-                  ${employee.status === "dismissed" ? "Восстановить сотрудника" : "Отключить учетку"}
+                  ${employee.status === "dismissed" ? I18n.t("Восстановить сотрудника") : I18n.t("Отключить учетку")}
                 </button>
               </div>
             </div>
@@ -1058,7 +1058,7 @@ function renderEmployeeCard(employee) {
 function renderEmployeePagination(total, totalPages) {
   const first = (employeePage - 1) * employeesPerPage + 1;
   const last = Math.min(employeePage * employeesPerPage, total);
-  return `
+  return I18n.html`
     <div class="pagination">
       <span class="meta">Показаны ${first}-${last} из ${total}</span>
       <div>
@@ -1077,17 +1077,17 @@ function renderEmployeePagination(total, totalPages) {
 function renderDictionaries() {
   moveDictionaryFormHome();
   const selectedType = dictionaryForm.elements.type.value;
-  const selectedLabel = dictionaryTypes[selectedType] || "Справочник";
+  const selectedLabel = dictionaryTypes[selectedType] || I18n.t("Справочник");
   const isManagerDirectory = selectedType === "managers";
   const items = dictionaries[selectedType] || [];
   const activeCount = items.filter((item) => item.status !== "archived").length;
   const archivedCount = items.length - activeCount;
   const rows =
     items.length === 0
-      ? '<p class="meta">В этом справочнике пока пусто</p>'
+      ? I18n.html('<p class="meta">В этом справочнике пока пусто</p>')
       : items.map((item) => renderDictionaryItem(item)).join("");
 
-  dictionaryNavigation.innerHTML = `
+  dictionaryNavigation.innerHTML = I18n.html`
     <button class="dictionary-filter" type="button" data-employee-directory>
       <span class="dictionary-filter-icon"><i data-lucide="users" aria-hidden="true"></i></span>
       <strong>Сотрудники</strong>
@@ -1124,8 +1124,8 @@ function renderDictionaries() {
           <h2>${escapeHtml(selectedLabel)}</h2>
           <p class="meta">${
             isManagerDirectory
-              ? "Руководители формируются из сотрудников с признаком руководителя отдела."
-              : `Активных: ${activeCount} · скрытых: ${archivedCount}. Для редактирования нажмите на строку.`
+              ? I18n.t("Руководители формируются из сотрудников с признаком руководителя отдела.")
+              : I18n.html`Активных: ${activeCount} · скрытых: ${archivedCount}. Для редактирования нажмите на строку.`
           }</p>
         </div>
         <button class="dictionary-add-button" type="button" data-add-dictionary="${selectedType}">
@@ -1152,7 +1152,7 @@ function renderDictionaryDependencyMap() {
   const activeSystems = (dictionaries.systems || []).filter((item) => item.status !== "archived");
   const activeManagers = employees.filter((employee) => employee.status !== "dismissed" && employee.isDepartmentManager);
 
-  const overview = `
+  const overview = I18n.html`
     <div class="dependency-overview" aria-label="Схема зависимостей справочников">
       <button type="button" data-open-dictionary="subdivisions" aria-label="Открыть справочник Бизнес-юниты"><i data-lucide="building-2" aria-hidden="true"></i><span><strong>${businessUnits.length}</strong> бизнес-юнитов</span><i class="dependency-open-icon" data-lucide="arrow-up-right" aria-hidden="true"></i></button>
       <i data-lucide="arrow-right" aria-hidden="true"></i>
@@ -1165,7 +1165,7 @@ function renderDictionaryDependencyMap() {
   `;
 
   if (businessUnits.length === 0) {
-    dictionaryDependencyMap.innerHTML = `${overview}<p class="dependency-empty">Добавьте бизнес-юниты, чтобы построить карту связей.</p>`;
+    dictionaryDependencyMap.innerHTML = I18n.html`${overview}<p class="dependency-empty">Добавьте бизнес-юниты, чтобы построить карту связей.</p>`;
     window.lucide?.createIcons();
     return;
   }
@@ -1186,22 +1186,22 @@ function renderDictionaryDependencyMap() {
           const departmentManagers = managers
             .filter((manager) => manager.department === department.value)
             .map((manager) => manager.fullName);
-          return `
+          return I18n.html`
             <details class="dependency-department">
               <summary>
                 <span><i data-lucide="network" aria-hidden="true"></i>${escapeHtml(department.value)}</span>
                 <small>${positions.length} должн. · ${departmentManagers.length} рук.</small>
               </summary>
               <div class="dependency-department-details">
-                <div><strong>Должности</strong>${dependencyList(positions, "Должности не назначены")}</div>
-                <div><strong>Руководители</strong>${dependencyList(departmentManagers, "Руководитель не назначен")}</div>
+                <div><strong>Должности</strong>${dependencyList(positions, I18n.t("Должности не назначены"))}</div>
+                <div><strong>Руководители</strong>${dependencyList(departmentManagers, I18n.t("Руководитель не назначен"))}</div>
               </div>
             </details>
           `;
         })
         .join("");
 
-      return `
+      return I18n.html`
         <details class="dependency-unit">
           <summary>
             <span><i data-lucide="building-2" aria-hidden="true"></i><strong>${escapeHtml(businessUnit.value)}</strong></span>
@@ -1210,11 +1210,11 @@ function renderDictionaryDependencyMap() {
           <div class="dependency-unit-details">
             <div class="dependency-departments">
               <h3>Отделы</h3>
-              ${departmentRows || '<p class="dependency-empty">Отделы не привязаны</p>'}
+              ${departmentRows || I18n.html('<p class="dependency-empty">Отделы не привязаны</p>')}
             </div>
             <div class="dependency-systems">
               <h3>Системы бизнес-юнита</h3>
-              ${dependencyList(systems, "Системы не назначены")}
+              ${dependencyList(systems, I18n.t("Системы не назначены"))}
             </div>
           </div>
         </details>
@@ -1228,32 +1228,32 @@ function renderDictionaryDependencyMap() {
 
 function renderDictionaryItem(item) {
   if (item.type === "managers") {
-    return `
+    return I18n.html`
       <div class="dictionary-item compact-row readonly dictionary-active">
         <div>
           <strong>${escapeHtml(item.value)}</strong>
-          <span class="meta">${escapeHtml(item.metadata?.phone || "телефон не указан")} · ${escapeHtml(
-            metadataSubdivisions(item.metadata).join(", ") || item.metadata?.subdivision || "бизнес-юнит не указан"
-          )} · Telegram: ${escapeHtml(item.metadata?.telegramChatId || "не указан")}</span>
+          <span class="meta">${escapeHtml(item.metadata?.phone || I18n.t("телефон не указан"))} · ${escapeHtml(
+            metadataSubdivisions(item.metadata).join(", ") || item.metadata?.subdivision || I18n.t("бизнес-юнит не указан")
+          )} · Telegram: ${escapeHtml(item.metadata?.telegramChatId || I18n.t("не указан"))}</span>
         </div>
         <span class="status approved"><i data-lucide="user-round-check" aria-hidden="true"></i>Из сотрудника</span>
       </div>
     `;
   }
 
-  const statusLabel = item.status === "archived" ? "Скрыт" : "Активен";
+  const statusLabel = item.status === "archived" ? I18n.t("Скрыт") : I18n.t("Активен");
   const positionMeta =
-    item.type === "positions" ? `<span class="meta">Отдел: ${escapeHtml(item.metadata?.department || "не указан")}</span>` : "";
+    item.type === "positions" ? I18n.html`<span class="meta">Отдел: ${escapeHtml(item.metadata?.department || I18n.t("не указан"))}</span>` : "";
   const departmentMeta =
     item.type === "departments"
-      ? `<span class="meta">Бизнес-юниты: ${escapeHtml(metadataSubdivisions(item.metadata).join(", ") || "для всех")}</span>`
+      ? I18n.html`<span class="meta">Бизнес-юниты: ${escapeHtml(metadataSubdivisions(item.metadata).join(", ") || I18n.t("для всех"))}</span>`
       : "";
   const systemMeta =
     item.type === "systems"
-      ? `<span class="meta">Бизнес-юниты: ${escapeHtml(metadataSubdivisions(item.metadata).join(", ") || "для всех")}</span>`
+      ? I18n.html`<span class="meta">Бизнес-юниты: ${escapeHtml(metadataSubdivisions(item.metadata).join(", ") || I18n.t("для всех"))}</span>`
       : "";
   const statusIcon = item.status === "archived" ? "eye-off" : "circle-check";
-  return `
+  return I18n.html`
     <article class="dictionary-item compact-row dictionary-${item.status === "archived" ? "archived" : "active"} ${item.status === "archived" ? "archived" : ""}" data-dictionary-row="${item.id}">
       <div>
         <strong>${escapeHtml(item.value)}</strong>
@@ -1270,7 +1270,7 @@ function renderDictionaryItem(item) {
 }
 
 function renderCard(item) {
-  const createdAt = new Date(item.createdAt).toLocaleString("ru-RU");
+  const createdAt = new Date(item.createdAt).toLocaleString(I18n.locale);
   const requestType = item.requestType || "onboarding";
   const title = requestType === "onboarding" ? item.fullName : item.employeeName;
   const subtitle =
@@ -1285,7 +1285,7 @@ function renderCard(item) {
       <button class="request-summary" type="button" data-toggle-request-details="${item.id}" aria-expanded="${expanded}">
         <div>
           <p class="request-type"><i data-lucide="${requestTypeIcons[requestType]}" aria-hidden="true"></i>${typeLabels[requestType]}</p>
-          <strong>${escapeHtml(title || "Без имени")}</strong>
+          <strong>${escapeHtml(title || I18n.t("Без имени"))}</strong>
           <span class="meta">${escapeHtml(subtitle)}</span>
         </div>
         <span class="request-summary-meta">${escapeHtml(item.id.slice(0, 8))}</span>
@@ -1293,15 +1293,15 @@ function renderCard(item) {
       </button>
       ${
         expanded
-          ? `
+          ? I18n.html`
             <div class="request-expanded">
               <div class="details">
                 ${renderDetails(item)}
-                ${detail("Источник", item.source)}
-                ${detail("Комментарий", item.comment || "—")}
-                ${item.employeePreviouslyDismissed ? detail("Предупреждение", "Сотрудник ранее был уволен") : ""}
-                ${item.adExecution ? detail("Выполнение AD", `${({ queued: "В очереди", running: "Агент выполняет; при потере связи требуется сверка", succeeded: "Успешно", failed: "Ошибка — статус заявки не изменён" })[item.adExecution.status]} · ${item.adExecution.report?.summary || "Ожидается отчёт"}`) : ""}
-                ${item.executionReport ? detail("Отчёт внешнего выполнения", `${item.executionReport.summary} · ${item.executionReport.reference} · ${item.executionReport.actor} · ${item.executionReport.verification === "powershell-agent" ? "Подтверждено PS-агентом" : "Подтверждено администратором вручную"}`) : item.status === "done" ? detail("Отчёт выполнения", "Историческая запись без отчёта внешней системы") : ""}
+                ${detail(I18n.t("Источник"), item.source)}
+                ${detail(I18n.t("Комментарий"), item.comment || "—")}
+                ${item.employeePreviouslyDismissed ? detail(I18n.t("Предупреждение"), I18n.t("Сотрудник ранее был уволен")) : ""}
+                ${item.adExecution ? detail(I18n.t("Выполнение AD"), `${({ queued: I18n.t("В очереди"), running: I18n.t("Агент выполняет; при потере связи требуется сверка"), succeeded: I18n.t("Успешно"), failed: I18n.t("Ошибка — статус заявки не изменён") })[item.adExecution.status]} · ${item.adExecution.report?.summary || I18n.t("Ожидается отчёт")}`) : ""}
+                ${item.executionReport ? detail(I18n.t("Отчёт внешнего выполнения"), `${item.executionReport.summary} · ${item.executionReport.reference} · ${item.executionReport.actor} · ${item.executionReport.verification === "powershell-agent" ? I18n.t("Подтверждено PS-агентом") : I18n.t("Подтверждено администратором вручную")}`) : item.status === "done" ? detail(I18n.t("Отчёт выполнения"), I18n.t("Историческая запись без отчёта внешней системы")) : ""}
               </div>
               <div class="status-controls">
                 <select data-status-for="${item.id}" data-expected-status="${item.status}">
@@ -1310,10 +1310,10 @@ function renderCard(item) {
                     .join("")}
                 </select>
                 <button type="button" data-save-status="${item.id}">Сохранить статус</button>
-                ${item.status === "approved" && ["onboarding", "offboarding"].includes(item.requestType) ? `<button type="button" class="secondary" data-execute-ad="${item.id}" ${["queued", "running"].includes(item.adExecution?.status) ? "disabled" : ""}><i data-lucide="server-cog" aria-hidden="true"></i>Выполнить в AD</button>` : ""}
-                ${item.adExecution?.status === "queued" ? `<button type="button" class="secondary" data-cancel-ad="${item.id}"><i data-lucide="circle-stop" aria-hidden="true"></i>Отменить задание AD</button>` : ""}
+                ${item.status === "approved" && ["onboarding", "offboarding"].includes(item.requestType) ? I18n.html`<button type="button" class="secondary" data-execute-ad="${item.id}" ${["queued", "running"].includes(item.adExecution?.status) ? "disabled" : ""}><i data-lucide="server-cog" aria-hidden="true"></i>Выполнить в AD</button>` : ""}
+                ${item.adExecution?.status === "queued" ? I18n.html`<button type="button" class="secondary" data-cancel-ad="${item.id}"><i data-lucide="circle-stop" aria-hidden="true"></i>Отменить задание AD</button>` : ""}
               </div>
-              ${item.status !== "done" ? `<div class="execution-report-fields"><label>Отчёт о выполнении<textarea data-execution-summary="${item.id}" maxlength="5000" placeholder="Какие изменения выполнены во внешней системе"></textarea></label><label>Номер или ссылка на операцию<input data-execution-reference="${item.id}" maxlength="500" /></label></div>` : ""}
+              ${item.status !== "done" ? I18n.html`<div class="execution-report-fields"><label>Отчёт о выполнении<textarea data-execution-summary="${item.id}" maxlength="5000" placeholder="Какие изменения выполнены во внешней системе"></textarea></label><label>Номер или ссылка на операцию<input data-execution-reference="${item.id}" maxlength="500" /></label></div>` : ""}
             </div>
           `
           : ""
@@ -1325,7 +1325,7 @@ function renderCard(item) {
 function renderRequestPagination(total, totalPages) {
   const first = (requestPage - 1) * requestsPerPage + 1;
   const last = Math.min(requestPage * requestsPerPage, total);
-  return `
+  return I18n.html`
     <div class="pagination">
       <span class="meta">Показаны ${first}-${last} из ${total}</span>
       <div>
@@ -1345,37 +1345,37 @@ function renderDetails(item) {
   const requestType = item.requestType || "onboarding";
   if (requestType === "offboarding") {
     return [
-      detail("Почта", item.employeeEmail),
-      detail("Отдел", item.department),
-      detail("Руководитель", item.manager),
-      detail("Дата увольнения", item.terminationDate),
-      detail("Отключение", item.disableTime),
-      ...(item.handoverTo ? [detail("Передать данные", item.handoverTo)] : []),
-      detail("Текущие системы", item.currentSystems?.join(", ") || item.offboardingActions?.join(", ") || "—")
+      detail(I18n.t("Почта"), item.employeeEmail),
+      detail(I18n.t("Отдел"), item.department),
+      detail(I18n.t("Руководитель"), item.manager),
+      detail(I18n.t("Дата увольнения"), item.terminationDate),
+      detail(I18n.t("Отключение"), I18n.t(item.disableTime || "")),
+      ...(item.handoverTo ? [detail(I18n.t("Передать данные"), item.handoverTo)] : []),
+      detail(I18n.t("Текущие системы"), item.currentSystems?.join(", ") || item.offboardingActions?.join(", ") || "—")
     ].join("");
   }
 
   if (requestType === "permissions") {
     return [
-      detail("Почта", item.employeeEmail),
-      detail("Отдел", item.department),
-      detail("Руководитель", item.manager),
-      detail("Текущий доступ", item.currentAccessLevel || "—"),
-      detail("Новый доступ", item.requestedAccessLevel || "Не менять"),
-      detail("Сейчас есть", item.currentSystems?.join(", ") || "—"),
-      detail("После изменения", item.requestedSystems?.join(", ") || "—"),
-      detail("Добавить", item.systemsToAdd?.join(", ") || "—"),
-      detail("Убрать", item.systemsToRemove?.join(", ") || "—")
+      detail(I18n.t("Почта"), item.employeeEmail),
+      detail(I18n.t("Отдел"), item.department),
+      detail(I18n.t("Руководитель"), item.manager),
+      detail(I18n.t("Текущий доступ"), item.currentAccessLevel || "—"),
+      detail(I18n.t("Новый доступ"), item.requestedAccessLevel || I18n.t("Не менять")),
+      detail(I18n.t("Сейчас есть"), item.currentSystems?.join(", ") || "—"),
+      detail(I18n.t("После изменения"), item.requestedSystems?.join(", ") || "—"),
+      detail(I18n.t("Добавить"), item.systemsToAdd?.join(", ") || "—"),
+      detail(I18n.t("Убрать"), item.systemsToRemove?.join(", ") || "—")
     ].join("");
   }
 
   return [
-    detail("Телефон", item.phone),
-    detail("Должность", item.position),
-    detail("Руководитель", item.manager),
-    detail("Старт", item.startDate),
-    detail("Доступ", item.accessLevel),
-    detail("Системы", item.systems?.join(", ") || "—")
+    detail(I18n.t("Телефон"), item.phone),
+    detail(I18n.t("Должность"), item.position),
+    detail(I18n.t("Руководитель"), item.manager),
+    detail(I18n.t("Старт"), item.startDate),
+    detail(I18n.t("Доступ"), item.accessLevel),
+    detail(I18n.t("Системы"), item.systems?.join(", ") || "—")
   ].join("");
 }
 
@@ -1392,8 +1392,8 @@ function escapeHtml(value) {
 function setActiveTab(name) {
   const primaryTab = name === "employees" ? "dictionaries" : name;
   document.querySelector("#adminSectionCaption").textContent = {
-    overview: "Обзор", requests: "Заявки", dictionaries: "Справочники", employees: "Справочники / Сотрудники", "portal-users": "Система / Пользователи"
-  }[name] || "Обзор";
+    overview: I18n.t("Обзор"), requests: I18n.t("Заявки"), dictionaries: I18n.t("Справочники"), employees: I18n.t("Справочники / Сотрудники"), "portal-users": I18n.t("Система / Пользователи")
+  }[name] || I18n.t("Обзор");
   tabButtons.forEach((button) => button.classList.toggle("active", button.dataset.tab === primaryTab));
   tabPanels.forEach((panel) => {
     if (panel === dictionariesTab) {
@@ -1442,7 +1442,7 @@ function resetEmployeeForm() {
   fillManagerBusinessUnitCheckboxes();
   syncEmployeeManagerField();
   fillEmployeeSystemCheckboxes();
-  employeeSubmitButton.textContent = "Добавить сотрудника";
+  employeeSubmitButton.textContent = I18n.t("Добавить сотрудника");
   employeeCancelButton.classList.add("hidden");
   employeeMessage.textContent = "";
   employeeFormHome.classList.add("hidden");
@@ -1468,7 +1468,7 @@ function fillEmployeeForm(employee) {
   employeeForm.elements.accessLevel.value = employee.accessLevel || "";
   employeeForm.elements.status.value = employee.status;
   fillEmployeeSystemCheckboxes(employee.systems || []);
-  employeeSubmitButton.textContent = "Сохранить сотрудника";
+  employeeSubmitButton.textContent = I18n.t("Сохранить сотрудника");
   employeeCancelButton.classList.remove("hidden");
   employeeMessage.textContent = "";
   employeeFormHome.classList.remove("hidden");
@@ -1493,8 +1493,8 @@ function syncEmployeeManagerField() {
     positionSelect.value = "";
   }
   managerBusinessUnitsFields.forEach((field) => field.classList.toggle("hidden", !isDepartmentManager));
-  employeeManagerLabel.textContent = isDepartmentManager ? "Руководитель" : "Руководитель *";
-  employeeSubdivisionLabel.textContent = isDepartmentManager ? "Бизнес-юнит *" : "Бизнес-юнит";
+  employeeManagerLabel.textContent = isDepartmentManager ? I18n.t("Руководитель") : I18n.t("Руководитель *");
+  employeeSubdivisionLabel.textContent = isDepartmentManager ? I18n.t("Бизнес-юнит *") : I18n.t("Бизнес-юнит");
   syncManagerBusinessUnits();
 }
 
@@ -1555,7 +1555,7 @@ function syncDictionaryForm(options = {}) {
   const isPosition = dictionaryForm.elements.type.value === "positions";
   const isSystem = dictionaryForm.elements.type.value === "systems";
   const isDepartment = dictionaryForm.elements.type.value === "departments";
-  dictionaryValueLabel.textContent = isManager ? "Редактируется в сотрудниках" : dictionaryValueLabels[dictionaryForm.elements.type.value];
+  dictionaryValueLabel.textContent = isManager ? I18n.t("Редактируется в сотрудниках") : dictionaryValueLabels[dictionaryForm.elements.type.value];
   positionExtraFields.forEach((field) => field.classList.toggle("hidden", !isPosition));
   systemExtraFields.forEach((field) => field.classList.toggle("hidden", !isSystem));
   departmentExtraFields.forEach((field) => field.classList.toggle("hidden", !isDepartment));
@@ -1572,7 +1572,7 @@ function syncDictionaryForm(options = {}) {
   dictionaryForm.elements.status.disabled = isManager;
   dictionarySubmitButton.disabled = isManager;
   dictionarySubmitButton.textContent = isManager
-    ? "Недоступно здесь"
+    ? I18n.t("Недоступно здесь")
     : dictionaryForm.elements.id.value
       ? dictionarySaveLabels[dictionaryForm.elements.type.value]
       : dictionaryAddLabels[dictionaryForm.elements.type.value];
@@ -1580,7 +1580,7 @@ function syncDictionaryForm(options = {}) {
     dictionaryForm.elements.value.value = "";
     dictionaryForm.elements.id.value = "";
     dictionaryCancelButton.classList.add("hidden");
-    dictionaryMessage.textContent = "Чтобы добавить руководителя, откройте вкладку «Сотрудники» и поставьте галку «Руководитель отдела».";
+    dictionaryMessage.textContent = I18n.t("Чтобы добавить руководителя, откройте вкладку «Сотрудники» и поставьте галку «Руководитель отдела».");
   }
   if (shouldRender) renderDictionaries();
 }
@@ -1602,7 +1602,7 @@ function employeePayloadFromForm() {
 
 loginForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  loginMessage.textContent = "Проверяем...";
+  loginMessage.textContent = I18n.t("Проверяем...");
   const payload = Object.fromEntries(new FormData(loginForm).entries());
 
   try {
@@ -1619,7 +1619,7 @@ logoutButton.addEventListener("click", async () => {
   try {
     await api("/api/logout", { method: "POST", body: "{}" });
   } catch (error) {
-    showStatusToast("Не удалось выйти", error.message, "error");
+    showStatusToast(I18n.t("Не удалось выйти"), error.message, "error");
     return;
   }
   csrfToken = "";
@@ -1635,14 +1635,14 @@ logoutButton.addEventListener("click", async () => {
 
 portalUserForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  portalUserMessage.textContent = "Создаём пользователя...";
+  portalUserMessage.textContent = I18n.t("Создаём пользователя...");
   const payload = Object.fromEntries(new FormData(portalUserForm).entries());
   try {
     await api("/api/admin/portal-users", { method: "POST", body: JSON.stringify(payload) });
     portalUserForm.reset();
     syncPortalRoleDescription();
     await loadPortalUsers();
-    portalUserMessage.textContent = "Пользователь создан";
+    portalUserMessage.textContent = I18n.t("Пользователь создан");
   } catch (error) {
     portalUserMessage.textContent = error.message;
   }
@@ -1656,8 +1656,8 @@ requestList.addEventListener("click", async (event) => {
     try {
       await api(`/api/requests/${cancelAd.dataset.cancelAd}/execution/cancel`, { method: "POST", body: "{}" });
       await loadRequests();
-      showStatusToast("Задание отменено", "Операция не была выдана агенту");
-    } catch (error) { showStatusToast("Отмена недоступна", error.message, "error"); }
+      showStatusToast(I18n.t("Задание отменено"), I18n.t("Операция не была выдана агенту"));
+    } catch (error) { showStatusToast(I18n.t("Отмена недоступна"), error.message, "error"); }
     return;
   }
   const execute = event.target.closest("[data-execute-ad]");
@@ -1666,8 +1666,8 @@ requestList.addEventListener("click", async (event) => {
     try {
       await api(`/api/requests/${execute.dataset.executeAd}/execute`, { method: "POST", body: JSON.stringify({}) });
       await loadRequests();
-      showStatusToast("Задание отправлено", "Ожидается отчёт PowerShell-агента. Статус пока не изменён");
-    } catch (error) { showStatusToast("Не удалось запустить AD", error.message, "error"); }
+      showStatusToast(I18n.t("Задание отправлено"), I18n.t("Ожидается отчёт PowerShell-агента. Статус пока не изменён"));
+    } catch (error) { showStatusToast(I18n.t("Не удалось запустить AD"), error.message, "error"); }
     finally { execute.disabled = false; }
     return;
   }
@@ -1700,10 +1700,10 @@ requestList.addEventListener("click", async (event) => {
     requestStatusDrafts.delete(id);
     await loadRequests();
     await loadEmployees();
-    const effects = result.effects?.length ? ` ${result.effects.join(". ")}` : "";
-    showStatusToast("Статус сохранён", `Заявка переведена в статус «${statusLabels[select.value]}».${effects}`);
+    const effects = result.effects?.length ? ` ${result.effects.map((effect) => I18n.error(effect)).join(". ")}` : "";
+    showStatusToast(I18n.t("Статус сохранён"), I18n.html`Заявка переведена в статус «${statusLabels[select.value]}».${effects}`);
   } catch (error) {
-    showStatusToast("Не удалось сохранить статус", error.message, "error");
+    showStatusToast(I18n.t("Не удалось сохранить статус"), error.message, "error");
     await loadRequests({ notifyNew: true });
   }
 });
@@ -1716,7 +1716,7 @@ requestList.addEventListener("change", (event) => {
 
 employeeForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  employeeMessage.textContent = "Сохраняем...";
+  employeeMessage.textContent = I18n.t("Сохраняем...");
   const payload = employeePayloadFromForm();
   payload.expectedUpdatedAt = employeeForm.dataset.expectedUpdatedAt;
   const id = payload.id;
@@ -1729,7 +1729,7 @@ employeeForm.addEventListener("submit", async (event) => {
     });
     resetEmployeeForm();
     await loadEmployees();
-    employeeMessage.textContent = "Сотрудник сохранен";
+    employeeMessage.textContent = I18n.t("Сотрудник сохранен");
   } catch (error) {
     employeeMessage.textContent = error.message;
   }
@@ -1792,14 +1792,14 @@ employeeList.addEventListener("click", async (event) => {
     ...employee,
     status: employee.status === "dismissed" ? "active" : "dismissed"
   };
-  employeeMessage.textContent = employee.status === "dismissed" ? "Восстанавливаем сотрудника..." : "Отключаем учетку...";
+  employeeMessage.textContent = employee.status === "dismissed" ? I18n.t("Восстанавливаем сотрудника...") : I18n.t("Отключаем учетку...");
   try {
     await api(`/api/admin/users/${employee.id}`, {
       method: "PATCH",
       body: JSON.stringify(payload)
     });
     await loadEmployees();
-    employeeMessage.textContent = employee.status === "dismissed" ? "Сотрудник восстановлен" : "Учетка отключена";
+    employeeMessage.textContent = employee.status === "dismissed" ? I18n.t("Сотрудник восстановлен") : I18n.t("Учетка отключена");
   } catch (error) {
     employeeMessage.textContent = error.message;
   }
@@ -1813,10 +1813,10 @@ dictionaryForm.addEventListener("submit", async (event) => {
   payload.expectedUpdatedAt = dictionaryForm.dataset.expectedUpdatedAt;
   const selectedType = payload.type || dictionaryForm.elements.type.value;
   if (payload.type === "managers") {
-    dictionaryMessage.textContent = "Руководители редактируются во вкладке «Сотрудники».";
+    dictionaryMessage.textContent = I18n.t("Руководители редактируются во вкладке «Сотрудники».");
     return;
   }
-  dictionaryMessage.textContent = "Сохраняем...";
+  dictionaryMessage.textContent = I18n.t("Сохраняем...");
   const id = payload.id;
   delete payload.id;
 
@@ -1829,7 +1829,7 @@ dictionaryForm.addEventListener("submit", async (event) => {
     await loadDictionaries();
     dictionaryForm.elements.type.value = selectedType;
     renderDictionaries();
-    dictionaryMessage.textContent = "Справочник сохранен";
+    dictionaryMessage.textContent = I18n.t("Справочник сохранен");
   } catch (error) {
     dictionaryMessage.textContent = error.message;
   }

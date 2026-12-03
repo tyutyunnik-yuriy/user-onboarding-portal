@@ -42,7 +42,7 @@ async function sessionApi(path, options = {}) {
     headers: { "Content-Type": "application/json", ...(mutation && path !== "/api/login" ? { "X-CSRF-Token": csrfToken } : {}), ...options.headers }
   });
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error || result.errors?.join(". ") || "Ошибка запроса");
+  if (!response.ok) throw new Error(result.errors?.map((error) => I18n.error(error)).join(". ") || I18n.error(result.error || "Ошибка запроса"));
   return result;
 }
 
@@ -54,7 +54,7 @@ async function showRequestSession(result) {
   requestLoginForm.classList.toggle("hidden", Boolean(user));
   requestAccount.classList.toggle("hidden", !user);
   document.querySelector("#requestUsername").textContent = user?.username || "";
-  requestLoginMessage.textContent = user && !allowed ? "Недостаточно прав для подачи заявок. Доступ только для администратора или роли «Подача заявок»." : "";
+  requestLoginMessage.textContent = user && !allowed ? I18n.t("Недостаточно прав для подачи заявок. Доступ только для администратора или роли «Подача заявок».") : "";
   if (allowed) {
     await loadEmployees();
     await loadDictionaries();
@@ -165,7 +165,7 @@ function optionHtml(item) {
 }
 
 function setSelectOptions(select, items) {
-  const first = select.querySelector("option")?.outerHTML || '<option value="">Выберите</option>';
+  const first = select.querySelector("option")?.outerHTML || I18n.html('<option value="">Выберите</option>');
   const current = select.value;
   select.innerHTML = first + items.map(optionHtml).join("");
   if ([...select.options].some((option) => option.value === current)) {
@@ -240,7 +240,7 @@ function metadataSubdivisions(metadata = {}) {
 
 function fillDepartmentSelect(selected = form.elements.department.value) {
   const select = form.elements.department;
-  const first = '<option value="">Выберите отдел</option>';
+  const first = I18n.html('<option value="">Выберите отдел</option>');
   const values = departmentsForSubdivision(form.elements.subdivision.value);
   select.innerHTML = first + values.map(optionHtml).join("");
   if ([...select.options].some((option) => option.value === selected)) {
@@ -250,7 +250,7 @@ function fillDepartmentSelect(selected = form.elements.department.value) {
 
 function fillPositionSelect(selected = form.elements.position.value) {
   const select = form.elements.position;
-  const first = select.querySelector("option")?.outerHTML || '<option value="">Выберите должность</option>';
+  const first = select.querySelector("option")?.outerHTML || I18n.html('<option value="">Выберите должность</option>');
   const values = positionsForDepartment(form.elements.department.value);
   select.innerHTML = first + values.map(optionHtml).join("");
   if ([...select.options].some((option) => option.value === selected)) {
@@ -295,7 +295,7 @@ function setCheckboxOptions(group, items) {
   const requiredFor = group.dataset.requiredFor || "";
   group.innerHTML = items.length
     ? items.map((item) => checkboxHtml(item, name, requiredFor)).join("")
-    : '<p class="meta">В справочнике пока нет активных значений</p>';
+    : I18n.html('<p class="meta">В справочнике пока нет активных значений</p>');
 }
 
 function findManagerForDepartment(subdivision, department) {
@@ -343,11 +343,11 @@ function syncManagerByDepartment() {
 function fillOffboardingSystems(employee) {
   const systems = employee?.systems || [];
   offboardingSystemsGroup.innerHTML = systems.length
-    ? `
+    ? I18n.html`
         <p class="meta full-row">Эти сервисы будут переданы администратору как справка для отключения доступов.</p>
         ${systems.map((system) => `<span class="info-chip">${escapeHtml(system)}</span>`).join("")}
       `
-    : '<p class="meta full-row">Выберите сотрудника, чтобы увидеть его текущие системы</p>';
+    : I18n.html('<p class="meta full-row">Выберите сотрудника, чтобы увидеть его текущие системы</p>');
 }
 
 function fillPermissionSystems(employee) {
@@ -357,17 +357,17 @@ function fillPermissionSystems(employee) {
   const allowed = new Set(allSystems.map((item) => item.value));
   const currentOutsideSubdivision = currentSystems
     .filter((value) => !allowed.has(value))
-    .map((value) => ({ value, metadata: { subdivision: "уже назначено" }, status: "active" }));
+    .map((value) => ({ value, metadata: { subdivision: I18n.t("уже назначено") }, status: "active" }));
   const visibleSystems = [...allSystems, ...currentOutsideSubdivision];
 
   if (!employee) {
-    permissionSystemsGroup.innerHTML = '<p class="meta">Выберите сотрудника, чтобы увидеть доступные системы</p>';
+    permissionSystemsGroup.innerHTML = I18n.html('<p class="meta">Выберите сотрудника, чтобы увидеть доступные системы</p>');
     return;
   }
 
   permissionSystemsGroup.innerHTML = visibleSystems.length
     ? visibleSystems.map((system) => checkboxHtml(system, "requestedSystems", "permissions", current.has(system.value))).join("")
-    : '<p class="meta">В справочнике систем пока нет активных значений</p>';
+    : I18n.html('<p class="meta">В справочнике систем пока нет активных значений</p>');
 }
 
 async function loadDictionaries() {
@@ -382,7 +382,7 @@ async function loadDictionaries() {
     syncManagerByDepartment();
     syncRequestType();
   } catch {
-    message.textContent = "Не удалось загрузить справочники";
+    message.textContent = I18n.t("Не удалось загрузить справочники");
   }
 }
 
@@ -396,7 +396,7 @@ async function loadEmployees() {
     fillDictionarySelects();
     syncManagerByDepartment();
   } catch {
-    message.textContent = "Не удалось загрузить список сотрудников";
+    message.textContent = I18n.t("Не удалось загрузить список сотрудников");
   }
 }
 
@@ -460,7 +460,7 @@ function employeeSearchRank(employee, tokens) {
 }
 
 function employeeSearchLabel(employee) {
-  return `${employee.fullName} · ${employee.email || "без почты"}`;
+  return `${employee.fullName} · ${employee.email || I18n.t("без почты")}`;
 }
 
 function renderSelectedEmployeeSummary(kind, employee) {
@@ -468,14 +468,14 @@ function renderSelectedEmployeeSummary(kind, employee) {
   if (!summary) return;
   summary.classList.toggle("hidden", !employee);
   summary.innerHTML = employee
-    ? `
+    ? I18n.html`
         <strong>${escapeHtml(employee.fullName)}</strong>
-        ${employee.status === "dismissed" ? '<span class="employee-warning">Сотрудник ранее уволен. Проверьте необходимость изменения доступов.</span>' : ''}
-        ${employee.status === "dismissed" ? `<button type="button" class="secondary" data-reuse-dismissed="${escapeHtml(employee.id)}"><i data-lucide="user-round-plus" aria-hidden="true"></i>Использовать для подключения</button>` : ""}
-        <span>${escapeHtml(employee.email || "почта не указана")}</span>
-        <span>${escapeHtml(employee.department || "отдел не указан")} · ${escapeHtml(employee.subdivision || "бизнес-юнит не указан")}</span>
-        <span>Руководитель: ${escapeHtml(employee.manager || "не указан")}</span>
-        ${kind === "permissions" ? `<span>Текущий доступ: ${escapeHtml(employee.accessLevel || "не назначен")}</span>` : ""}
+        ${employee.status === "dismissed" ? I18n.html('<span class="employee-warning">Сотрудник ранее уволен. Проверьте необходимость изменения доступов.</span>') : ''}
+        ${employee.status === "dismissed" ? I18n.html`<button type="button" class="secondary" data-reuse-dismissed="${escapeHtml(employee.id)}"><i data-lucide="user-round-plus" aria-hidden="true"></i>Использовать для подключения</button>` : ""}
+        <span>${escapeHtml(employee.email || I18n.t("почта не указана"))}</span>
+        <span>${escapeHtml(employee.department || I18n.t("отдел не указан"))} · ${escapeHtml(employee.subdivision || I18n.t("бизнес-юнит не указан"))}</span>
+        <span>Руководитель: ${escapeHtml(employee.manager || I18n.t("не указан"))}</span>
+        ${kind === "permissions" ? I18n.html`<span>Текущий доступ: ${escapeHtml(employee.accessLevel || I18n.t("не назначен"))}</span>` : ""}
       `
     : "";
   window.lucide?.createIcons();
@@ -493,11 +493,11 @@ function renderEmployeeSearchResults(kind) {
     return;
   }
   if (!employees.length) {
-    results.innerHTML = '<p class="meta">Сотрудников в базе пока нет</p>';
+    results.innerHTML = I18n.html('<p class="meta">Сотрудников в базе пока нет</p>');
     return;
   }
   if (!query) {
-    results.innerHTML = '<p class="meta">Начните вводить ФИО, почту, отдел или бизнес-юнит</p>';
+    results.innerHTML = I18n.html('<p class="meta">Начните вводить ФИО, почту, отдел или бизнес-юнит</p>');
     return;
   }
 
@@ -518,13 +518,13 @@ function renderEmployeeSearchResults(kind) {
           (employee) => `
             <button class="employee-search-result ${employee.id === selectedId ? "active" : ""}" type="button" data-select-employee="${escapeHtml(employee.id)}" data-employee-search-kind="${escapeHtml(kind)}">
               <strong>${escapeHtml(employee.fullName)}</strong>
-              ${employee.status === "dismissed" ? '<span class="employee-warning">Ранее уволен · данные доступны для выбора</span>' : ''}
-              <span>${escapeHtml(employee.email || "без почты")} · ${escapeHtml(employee.department || "без отдела")} · ${escapeHtml(employee.subdivision || "без бизнес-юнита")}${employee.phone ? ` · ${escapeHtml(employee.phone)}` : ""}</span>
+              ${employee.status === "dismissed" ? I18n.html('<span class="employee-warning">Ранее уволен · данные доступны для выбора</span>') : ''}
+              <span>${escapeHtml(employee.email || I18n.t("без почты"))} · ${escapeHtml(employee.department || I18n.t("без отдела"))} · ${escapeHtml(employee.subdivision || I18n.t("без бизнес-юнита"))}${employee.phone ? ` · ${escapeHtml(employee.phone)}` : ""}</span>
             </button>
           `
         )
         .join("")
-    : '<p class="meta">Ничего не найдено. Уточните ФИО, почту или отдел.</p>';
+    : I18n.html('<p class="meta">Ничего не найдено. Уточните ФИО, почту или отдел.</p>');
 }
 
 function selectEmployeeForRequest(kind, employee) {
@@ -568,7 +568,7 @@ Object.values(selectedEmployeeSummaries).forEach((summary) => summary?.addEventL
   form.elements.accessLevel.value = employee.accessLevel || "";
   fillOnboardingSystems();
   syncManagerByDepartment();
-  message.textContent = "Данные ранее уволенного сотрудника подставлены. Проверьте отдел, руководителя, дату и необходимые доступы.";
+  message.textContent = I18n.t("Данные ранее уволенного сотрудника подставлены. Проверьте отдел, руководителя, дату и необходимые доступы.");
   form.querySelectorAll('[name="systems"]').forEach((input) => { input.checked = (employee.systems || []).includes(input.value); });
 }));
 
@@ -605,7 +605,7 @@ initTelegramWebApp();
 
 function validateChoiceGroups(payload) {
   if (payload.requestType === "onboarding" && payload.systems.length === 0) {
-    return "Выберите хотя бы одну необходимую систему";
+    return I18n.t("Выберите хотя бы одну необходимую систему");
   }
 
   if (
@@ -613,7 +613,7 @@ function validateChoiceGroups(payload) {
     !payload.permissionsSystemsChanged &&
     !payload.requestedAccessLevel
   ) {
-    return "Выберите, какие права нужно изменить";
+    return I18n.t("Выберите, какие права нужно изменить");
   }
 
   return "";
@@ -631,7 +631,7 @@ function buildRequestPayload() {
   if (payload.requestType === "permissions") {
     const employee = employees.find((item) => item.id === payload.permissionEmployeeId);
     if (!employee) {
-      return { error: "Выберите сотрудника из найденных результатов" };
+      return { error: I18n.t("Выберите сотрудника из найденных результатов") };
     }
     const currentSystems = employee?.systems || [];
     const requestedSystems = payload.requestedSystems || [];
@@ -644,7 +644,7 @@ function buildRequestPayload() {
   if (payload.requestType === "offboarding") {
     const employee = employees.find((item) => item.id === payload.employeeId);
     if (!employee) {
-      return { error: "Выберите сотрудника из найденных результатов" };
+      return { error: I18n.t("Выберите сотрудника из найденных результатов") };
     }
     payload.offboardingActions = [];
   }
@@ -663,45 +663,45 @@ function buildRequestPayload() {
 
 function confirmationRows(payload) {
   const typeNames = {
-    onboarding: "Подключение нового пользователя",
-    offboarding: "Увольнение и отключение доступов",
-    permissions: "Изменение прав сотрудника"
+    onboarding: I18n.t("Подключение нового пользователя"),
+    offboarding: I18n.t("Увольнение и отключение доступов"),
+    permissions: I18n.t("Изменение прав сотрудника")
   };
-  const rows = [["Тип заявки", typeNames[payload.requestType]]];
+  const rows = [[I18n.t("Тип заявки"), typeNames[payload.requestType]]];
   if (payload.requestType === "onboarding") {
     rows.push(
-      ["Сотрудник", [payload.lastName, payload.firstName, payload.middleName].filter(Boolean).join(" ")],
-      ["Рабочая почта", payload.email],
-      ["Телефон", payload.phone],
-      ["Бизнес-юнит", payload.subdivision],
-      ["Отдел", payload.department],
-      ["Должность", payload.position],
-      ["Руководитель", payload.manager],
-      ["Дата начала работы", payload.startDate],
-      ["Уровень доступа", payload.accessLevel],
-      ["Системы", payload.systems.join(", ")]
+      [I18n.t("Сотрудник"), [payload.lastName, payload.firstName, payload.middleName].filter(Boolean).join(" ")],
+      [I18n.t("Рабочая почта"), payload.email],
+      [I18n.t("Телефон"), payload.phone],
+      [I18n.t("Бизнес-юнит"), payload.subdivision],
+      [I18n.t("Отдел"), payload.department],
+      [I18n.t("Должность"), payload.position],
+      [I18n.t("Руководитель"), payload.manager],
+      [I18n.t("Дата начала работы"), payload.startDate],
+      [I18n.t("Уровень доступа"), payload.accessLevel],
+      [I18n.t("Системы"), payload.systems.join(", ")]
     );
-    if (employees.some((employee) => employee.status === "dismissed" && employee.email?.toLowerCase() === payload.email?.toLowerCase())) rows.push(["Предупреждение", "Используются данные ранее уволенного сотрудника"]);
+    if (employees.some((employee) => employee.status === "dismissed" && employee.email?.toLowerCase() === payload.email?.toLowerCase())) rows.push([I18n.t("Предупреждение"), I18n.t("Используются данные ранее уволенного сотрудника")]);
   } else {
     const employee = employees.find((item) => item.id === payload.employeeId);
     rows.push(
-      ["Сотрудник", employee?.fullName || "—"],
-      ["Рабочая почта", employee?.email || "—"],
-      ["Бизнес-юнит", employee?.subdivision || "—"],
-      ["Отдел", employee?.department || "—"]
+      [I18n.t("Сотрудник"), employee?.fullName || "—"],
+      [I18n.t("Рабочая почта"), employee?.email || "—"],
+      [I18n.t("Бизнес-юнит"), employee?.subdivision || "—"],
+      [I18n.t("Отдел"), employee?.department || "—"]
     );
-    if (employee?.status === "dismissed") rows.push(["Предупреждение", "Сотрудник ранее уволен. Заявка использует сохранённые данные; изменение прав может восстановить доступы."]);
+    if (employee?.status === "dismissed") rows.push([I18n.t("Предупреждение"), I18n.t("Сотрудник ранее уволен. Заявка использует сохранённые данные; изменение прав может восстановить доступы.")]);
     if (payload.requestType === "offboarding") {
-      rows.push(["Дата увольнения", payload.terminationDate], ["Отключение доступов", payload.disableTime]);
+      rows.push([I18n.t("Дата увольнения"), payload.terminationDate], [I18n.t("Отключение доступов"), I18n.t(payload.disableTime)]);
     } else {
       rows.push(
-        ["Новый уровень доступа", payload.requestedAccessLevel || "Без изменений"],
-        ["Добавить системы", payload.systemsToAdd.join(", ") || "Нет"],
-        ["Удалить системы", payload.systemsToRemove.join(", ") || "Нет"]
+        [I18n.t("Новый уровень доступа"), payload.requestedAccessLevel || I18n.t("Без изменений")],
+        [I18n.t("Добавить системы"), payload.systemsToAdd.join(", ") || I18n.t("Нет")],
+        [I18n.t("Удалить системы"), payload.systemsToRemove.join(", ") || I18n.t("Нет")]
       );
     }
   }
-  if (payload.comment) rows.push(["Комментарий", payload.comment]);
+  if (payload.comment) rows.push([I18n.t("Комментарий"), payload.comment]);
   return rows;
 }
 
@@ -734,7 +734,7 @@ async function submitConfirmedRequest() {
   if (!pendingPayload || confirmationSubmitButton.disabled) return;
   confirmationSubmitButton.disabled = true;
   confirmationCancelButtons.forEach((button) => (button.disabled = true));
-  confirmationMessage.textContent = "Создаём заявку...";
+  confirmationMessage.textContent = I18n.t("Создаём заявку...");
 
   let response;
   let result;
@@ -747,14 +747,14 @@ async function submitConfirmedRequest() {
     });
     result = await response.json();
   } catch {
-    confirmationMessage.textContent = "Сервер не отвечает. Проверьте, что приложение запущено.";
+    confirmationMessage.textContent = I18n.t("Сервер не отвечает. Проверьте, что приложение запущено.");
     confirmationSubmitButton.disabled = false;
     confirmationCancelButtons.forEach((button) => (button.disabled = false));
     return;
   }
 
   if (!response.ok) {
-    confirmationMessage.textContent = result.errors?.join(". ") || result.error || "Не удалось отправить заявку";
+    confirmationMessage.textContent = result.errors?.map((error) => I18n.error(error)).join(". ") || I18n.error(result.error || "Не удалось отправить заявку");
     confirmationSubmitButton.disabled = false;
     confirmationCancelButtons.forEach((button) => (button.disabled = false));
     return;
@@ -775,7 +775,7 @@ async function submitConfirmedRequest() {
   fillOnboardingSystems();
   syncManagerByDepartment();
   syncRequestType();
-  message.textContent = `Заявка создана. Номер: ${requestNumber}`;
+  message.textContent = I18n.html`Заявка создана. Номер: ${requestNumber}`;
 }
 
 form.addEventListener("submit", (event) => {
