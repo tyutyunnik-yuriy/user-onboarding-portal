@@ -91,6 +91,26 @@ create table if not exists audit_logs (
   created_at timestamptz not null default now(),
   details jsonb not null default '{}'::jsonb
 );
+create table if not exists notification_jobs (
+  request_id text primary key references requests(id),
+  manager_sent boolean not null default false,
+  admin_sent boolean not null default false,
+  attempts integer not null default 0,
+  next_attempt_at timestamptz not null default now(),
+  completed_at timestamptz,
+  last_error text not null default ''
+);
+create table if not exists ad_jobs (
+  id text primary key,
+  request_id text not null references requests(id),
+  status text not null default 'queued' check (status in ('queued','running','succeeded','failed')),
+  claim_token text not null default '',
+  lease_until timestamptz,
+  report jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create unique index if not exists ad_jobs_active_request_idx on ad_jobs(request_id) where status in ('queued','running');
 create index if not exists audit_logs_created_at_idx on audit_logs (created_at desc, id desc);
 
 -- Defense in depth: runtime grants also deny destructive audit operations.
@@ -122,6 +142,12 @@ where regexp_replace(phone, '\D', '', 'g') <> '';
 alter table requests drop constraint if exists requests_request_type_check;
 alter table requests add constraint requests_request_type_check check (request_type in ('onboarding', 'offboarding', 'permissions'));
 
+create table if not exists schema_migrations (version text primary key, applied_at timestamptz not null default now());
+do $seed$
+begin
+if not exists (select 1 from schema_migrations where version = 'initial-seed-v1')
+   and not exists (select 1 from employees)
+   and not exists (select 1 from dictionary_items) then
 insert into dictionary_items (id, type, value)
 values
   ('dict-department-it', 'departments', 'ИТ'),
@@ -302,3 +328,7 @@ from requests r
 where r.request_type = 'onboarding'
   and r.status = 'done'
   and lower(e.email) = lower(r.payload->>'email');
+end if;
+insert into schema_migrations(version) values ('initial-seed-v1') on conflict do nothing;
+end;
+$seed$;

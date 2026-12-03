@@ -82,7 +82,8 @@ function requestFromRow(row) {
     source: row.source,
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at),
-    history: row.history || []
+    history: row.history || [],
+    adExecution: row.ad_execution || null
   };
 }
 
@@ -160,10 +161,63 @@ async function health() {
   return true;
 }
 
+async function lockBusinessData() {
+  if (!transactions.getStore()) throw new Error("Business lock requires a transaction");
+  await getPool().query("select pg_advisory_xact_lock(814720317)");
+}
+
+async function saveExecution(id, report, employeeId) {
+  await getPool().query("update requests set payload=payload || $2::jsonb where id=$1", [id, JSON.stringify({ executionReport: report, effectEmployeeId: employeeId })]);
+}
+
+async function enqueueNotification(id) {
+  await getPool().query("insert into notification_jobs(request_id) values($1) on conflict do nothing", [id]);
+}
+
+async function createAdJob(id, requestId) {
+  return (await getPool().query("insert into ad_jobs(id,request_id) values($1,$2) returning id,status", [id, requestId])).rows[0];
+}
+
+async function claimAdJob(token) {
+  const result = await getPool().query("update ad_jobs set status='running',claim_token=$1,lease_until=now()+interval '10 minutes',updated_at=now() where id=(select id from ad_jobs where status='queued' order by created_at for update skip locked limit 1) returning *", [token]);
+  return result.rows[0] || null;
+}
+
+async function findAdJob(id) {
+  return (await getPool().query("select * from ad_jobs where id=$1 for update", [id])).rows[0] || null;
+}
+
+async function hasActiveAdJob(requestId) {
+  return (await getPool().query("select 1 from ad_jobs where request_id=$1 and status in ('queued','running')", [requestId])).rowCount > 0;
+}
+
+async function cancelQueuedAdJob(requestId) {
+  return (await getPool().query("update ad_jobs set status='failed',report=$2::jsonb,updated_at=clock_timestamp() where request_id=$1 and status='queued' returning id", [requestId, JSON.stringify({ summary: "Отменено администратором до выдачи агенту" })])).rowCount > 0;
+}
+
+async function employeeHasActiveAdJob(employeeId, email) {
+  return (await getPool().query("select 1 from ad_jobs j join requests r on r.id=j.request_id where j.status in ('queued','running') and (r.payload->>'employeeId'=$1 or lower(r.payload->>'email')=lower($2)) limit 1", [employeeId, email])).rowCount > 0;
+}
+
+async function finishAdJob(id, success, report) {
+  await getPool().query("update ad_jobs set status=$2,report=$3::jsonb,updated_at=clock_timestamp() where id=$1", [id, success ? "succeeded" : "failed", JSON.stringify(report)]);
+}
+
+async function nextNotification() {
+  const result = await getPool().query("select * from notification_jobs where completed_at is null and next_attempt_at<=now() order by next_attempt_at for update skip locked limit 1");
+  return result.rows[0] || null;
+}
+
+async function updateNotification(job, error = "") {
+  const done = job.manager_sent && job.admin_sent;
+  await getPool().query("update notification_jobs set manager_sent=$2,admin_sent=$3,attempts=attempts+1,next_attempt_at=now()+($4::int * interval '1 second'),completed_at=case when $5 then now() else null end,last_error=$6 where request_id=$1", [job.request_id, job.manager_sent, job.admin_sent, Math.min(3600, 10 * 2 ** Math.min(job.attempts, 8)), done, error ? "Доставка не выполнена; назначен повтор" : ""]);
+}
+
 async function listRequests() {
   const result = await getPool().query(`
     select
       r.*,
+      (select json_build_object('id',j.id,'status',j.status,'report',j.report,'updatedAt',j.updated_at,'leaseUntil',j.lease_until) from ad_jobs j where j.request_id=r.id order by j.created_at desc limit 1) as ad_execution,
       coalesce(
         json_agg(
           json_build_object(
@@ -171,7 +225,7 @@ async function listRequests() {
             'status', h.status,
             'note', h.note
           )
-          order by h.created_at
+          order by h.created_at, h.id
         ) filter (where h.id is not null),
         '[]'
       ) as history
@@ -380,6 +434,18 @@ async function createDictionaryItem(item) {
 }
 
 async function updateDictionaryItem(id, item) {
+  const previous = (await getPool().query("select * from dictionary_items where id=$1 for update", [id])).rows[0];
+  if (previous && previous.value !== item.value) {
+    const columns = { departments: "department", subdivisions: "subdivision", positions: "position", accessLevels: "access_level" };
+    const column = columns[item.type];
+    if (column) await getPool().query(`update employees set ${column}=$2, updated_at=clock_timestamp() where ${column}=$1`, [previous.value, item.value]);
+    if (item.type === "departments") await getPool().query("update dictionary_items set metadata=jsonb_set(metadata,'{department}',to_jsonb($2::text)),updated_at=clock_timestamp() where metadata->>'department'=$1", [previous.value, item.value]);
+    if (item.type === "subdivisions") {
+      await getPool().query("update dictionary_items set metadata=metadata || jsonb_build_object('subdivisions',(select jsonb_agg(case when v=$1 then $2 else v end) from jsonb_array_elements_text(metadata->'subdivisions') v),'subdivision',case when metadata->>'subdivision'=$1 then $2 else metadata->>'subdivision' end),updated_at=clock_timestamp() where metadata->'subdivisions' ? $1", [previous.value, item.value]);
+      await getPool().query("update employees set managed_subdivisions=(select jsonb_agg(case when v=$1 then $2 else v end) from jsonb_array_elements_text(managed_subdivisions) v),updated_at=clock_timestamp() where managed_subdivisions ? $1", [previous.value, item.value]);
+    }
+    if (item.type === "systems") await getPool().query("update employees set systems=(select jsonb_agg(case when v=$1 then $2 else v end) from jsonb_array_elements_text(systems) v),updated_at=clock_timestamp() where systems ? $1", [previous.value, item.value]);
+  }
   const result = await getPool().query(
     `
       update dictionary_items
@@ -419,6 +485,11 @@ async function createPortalUser(user) {
     [user.id, user.username, user.passwordHash, user.passwordSalt, user.role, String(user.telegramUserId || "").trim()]
   );
   return portalUserFromRow(result.rows[0]);
+}
+
+async function upgradePortalPassword(id, credentials) {
+  const result = await getPool().query("update portal_users set password_hash=$2,password_salt=$3,updated_at=clock_timestamp() where id=$1 and status='active' returning *", [id, credentials.hash, credentials.salt]);
+  return result.rows[0] ? portalUserFromRow(result.rows[0]) : null;
 }
 
 async function findPortalUserById(id) {
@@ -472,6 +543,19 @@ async function listAuditEvents({ limit = 100 } = {}) {
 }
 
 module.exports = {
+  cancelQueuedAdJob,
+  employeeHasActiveAdJob,
+  hasActiveAdJob,
+  createAdJob,
+  claimAdJob,
+  findAdJob,
+  finishAdJob,
+  enqueueNotification,
+  nextNotification,
+  updateNotification,
+  upgradePortalPassword,
+  lockBusinessData,
+  saveExecution,
   withTransaction,
   findRequestById,
   findPortalUserById,

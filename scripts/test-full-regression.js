@@ -50,6 +50,9 @@ async function post(path, body) {
 }
 
 async function patch(path, body) {
+  if (path.startsWith("/api/admin/dictionaries/")) body.expectedUpdatedAt = Object.values(await dictionaries()).flat().find((entry) => entry.id === path.split("/").at(-1))?.updatedAt;
+  if (path.startsWith("/api/admin/users/")) body.expectedUpdatedAt = (await users()).find((entry) => entry.id === path.split("/").at(-1))?.updatedAt;
+  if (body.status === "done") body.executionReport = { summary: "Regression: external operation completed and verified", reference: "test-only-operation" };
   return api(path, { method: "PATCH", body: JSON.stringify(body) });
 }
 
@@ -379,15 +382,18 @@ async function main() {
   assert.equal(onboardedEmployee.status, "dismissed");
   assertions += 1;
 
-  await expectStatus(
+  const repeatedOffboarding = await expectStatus(
     "/api/requests",
     {
       method: "POST",
       body: JSON.stringify({ requestType: "offboarding", employeeId: onboardedEmployee.id, terminationDate: "2026-10-23", disableTime: "Немедленно" })
     },
-    422,
-    "уже отключен"
+    201
   );
+  assert.equal(repeatedOffboarding.item.employeePreviouslyDismissed, true);
+  const repeatedDone = await complete(repeatedOffboarding.item.id);
+  assert.equal(repeatedDone.item.executionReport.effectApplied, false);
+  assertions += 2;
 
   const restoredAfterOffboarding = (
     await patch(`/api/admin/users/${onboardedEmployee.id}`, { ...onboardedEmployee, status: "active" })

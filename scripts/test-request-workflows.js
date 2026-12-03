@@ -55,7 +55,7 @@ async function users() {
 async function setStatus(id, status) {
   return api(`/api/requests/${id}/status`, {
     method: "PATCH",
-    body: JSON.stringify({ status })
+    body: JSON.stringify({ status, ...(status === "done" ? { executionReport: { summary: "Regression: external operation completed and verified", reference: "test-workflow" } } : {}) })
   });
 }
 

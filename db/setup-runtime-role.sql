@@ -14,7 +14,7 @@ end;
 $$;
 grant usage on schema public to portal_runtime;
 revoke create on schema public from public, portal_runtime;
-grant select, insert, update on employees, requests, request_history, dictionary_items, portal_users to portal_runtime;
+grant select, insert, update on employees, requests, request_history, dictionary_items, portal_users, notification_jobs, ad_jobs to portal_runtime;
 grant usage, select on sequence request_history_id_seq to portal_runtime;
 revoke all on audit_logs from portal_runtime;
 grant select, insert on audit_logs to portal_runtime;

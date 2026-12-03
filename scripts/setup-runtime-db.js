@@ -38,7 +38,7 @@ async function main() {
     await client.query(`GRANT USAGE ON SCHEMA public TO ${ident}`);
     await client.query(`REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ${ident}`);
     await client.query(`REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM ${ident}`);
-    const tables = ["employees", "requests", "request_history", "dictionary_items", "portal_users"];
+    const tables = ["employees", "requests", "request_history", "dictionary_items", "portal_users", "notification_jobs", "ad_jobs"];
     for (const table of tables) {
       await client.query(`GRANT SELECT, INSERT, UPDATE ON public.${escapeIdentifier(table)} TO ${ident}`);
     }

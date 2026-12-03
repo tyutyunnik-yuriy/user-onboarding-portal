@@ -20,6 +20,8 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_ADMIN_CHAT_ID: ${TELEGRAM_ADMIN_CHAT_ID:-}
+      AD_AGENT_TOKEN: ${AD_AGENT_TOKEN:-}
+      TZ: ${TZ:-Europe/Kyiv}
       TRUST_PROXY: ${TRUST_PROXY:-false}
       TRUSTED_PROXY_IPS: ${TRUSTED_PROXY_IPS:-127.0.0.1,::1,::ffff:127.0.0.1}
       REQUIRE_HTTPS: ${REQUIRE_HTTPS:-false}
@@ -35,7 +37,7 @@ services:
     cpus: 1.0
     pids_limit: 128
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:'+process.env.PORT+'/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
       interval: 10s
       timeout: 5s
       retries: 5

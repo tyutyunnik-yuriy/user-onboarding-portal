@@ -1,0 +1,8 @@
+{
+  "PortalUrl": "https://portal.example.org",
+  "Server": "dc01.example.org",
+  "BaseOU": "OU=PortalManaged,DC=example,DC=org",
+  "AllowDelete": false,
+  "PollSeconds": 15,
+  "StateDirectory": "C:\\ProgramData\\PortalAdAgent"
+}

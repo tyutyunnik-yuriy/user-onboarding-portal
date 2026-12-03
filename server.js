@@ -4,6 +4,8 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 const storage = require("./storage/postgresStorage");
 const { validateStatusTransition } = require("./services/statusWorkflow");
+const { validDate, referenceErrors, completionError } = require("./services/businessRules");
+const { agentAuthorized, agentPayload } = require("./services/adAgent");
 const { hashPassword, verifyPassword, RateLimiter, sameOrigin, PASSWORD_MAX_LENGTH, validateNewPassword } = require("./services/security");
 
 const PORT = Number(process.env.PORT || 3002);
@@ -14,6 +16,7 @@ const ADMIN_USER = process.env.ADMIN_USER || "admin";
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin123";
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "";
 const TELEGRAM_ADMIN_CHAT_ID = process.env.TELEGRAM_ADMIN_CHAT_ID || "";
+const AD_AGENT_TOKEN = process.env.AD_AGENT_TOKEN || "";
 const IS_PRODUCTION = process.env.NODE_ENV === "production";
 const UNSAFE_ADMIN_PASSWORDS = new Set(["admin123", "change-me-before-publication", "change-this"]);
 const DEPARTMENT_MANAGER_POSITION = "Руководитель отдела";
@@ -248,6 +251,11 @@ function validateDictionaryItem(item, allItems, currentId = "") {
   if (item.type === "departments" && !normalizeMetadataSubdivisions(item.metadata).length) {
     errors.push('Для отдела нужно выбрать хотя бы один бизнес-юнит');
   }
+  const exists = (type, value) => allItems.some((entry) => entry.type === type && entry.status !== "archived" && entry.value === value);
+  if (item.status !== "archived") {
+    if (item.type === "positions" && item.metadata.department && !exists("departments", item.metadata.department)) errors.push("Выбран несуществующий или скрытый отдел");
+    if (["systems", "departments"].includes(item.type) && normalizeMetadataSubdivisions(item.metadata).some((value) => !exists("subdivisions", value))) errors.push("Выбран несуществующий или скрытый бизнес-юнит");
+  }
 
   const duplicate = allItems.find(
     (existing) =>
@@ -371,6 +379,7 @@ async function applyCompletedRequestEffects(item) {
 
   if (item.requestType === "onboarding") {
     const existing = item.email ? await storage.findUserByEmail(item.email) : null;
+    if (existing && existing.status !== "dismissed") throw httpError(409, "Сотрудник уже активен. Нужна сверка внешнего выполнения, повторный приём не применён");
     const user = {
       id: existing?.id || crypto.randomUUID(),
       lastName: item.lastName,
@@ -415,7 +424,7 @@ async function applyCompletedRequestEffects(item) {
 
   if (item.requestType === "permissions") {
     const existing = await storage.findUserById(item.employeeId, { forUpdate: true });
-    if (!existing || existing.status !== "active") throw httpError(409, "Активный сотрудник для изменения прав не найден в базе");
+    if (!existing) throw httpError(409, "Сотрудник для изменения прав не найден в базе");
 
     const currentSystems = new Set(existing.systems || []);
     for (const system of item.systemsToRemove || []) currentSystems.delete(system);
@@ -452,6 +461,24 @@ function httpError(statusCode, message) {
   const error = new Error(message);
   error.statusCode = statusCode;
   return error;
+}
+
+function assertVersion(payload, existing) {
+  const expected = payload.expectedUpdatedAt || payload.updatedAt;
+  if (!expected) throw httpError(428, "Для изменения нужна версия записи. Откройте редактирование заново");
+  if (expected !== existing.updatedAt) throw httpError(409, "Запись уже изменена. Обновите данные перед сохранением");
+}
+
+async function validateEmployeeReferences(user, existing = {}) {
+  const dictionaries = await storage.listDictionaries();
+  const errors = referenceErrors(user, dictionaries, existing);
+  const units = new Set((dictionaries.subdivisions || []).map((entry) => entry.value));
+  if (user.managedSubdivisions.some((unit) => !units.has(unit) && !(existing.managedSubdivisions || []).includes(unit))) errors.push("Неизвестный бизнес-юнит руководителя");
+  if (!user.isDepartmentManager && (user.manager !== existing.manager || user.department !== existing.department || user.subdivision !== existing.subdivision)) {
+    const manager = await findDepartmentManager({ subdivision: user.subdivision, department: user.department, managerName: user.manager });
+    if (!manager || manager.fullName !== user.manager) errors.push("Не найден действующий руководитель отдела");
+  }
+  return errors;
 }
 
 function parseCookies(req) {
@@ -515,6 +542,7 @@ function requireSignedIn(req, res) {
 
 async function auditMutation(req, action, entity, mutation) {
   return storage.withTransaction(async () => {
+    await storage.lockBusinessData();
     const result = await mutation();
     if (!result?.errors) await storage.writeAuditEvent({ actor: `${req.session.userId}:${req.session.username}`, action, entity: result?.item?.id || entity });
     return result;
@@ -657,10 +685,7 @@ async function findDepartmentManager({ subdivision = "", department = "", manage
   const managers = users.filter((user) => user.isDepartmentManager);
   const matchesBusinessUnit = (user) => {
     const managed = (user.managedSubdivisions || []).map((item) => String(item).trim().toLowerCase()).filter(Boolean);
-    return (
-      managed.includes(normalizedSubdivision) ||
-      (user.subdivision || "").toLowerCase() === normalizedSubdivision
-    );
+    return (managed.length ? managed : [String(user.subdivision || "").toLowerCase()]).includes(normalizedSubdivision);
   };
   const matchesDepartment = (user) => (user.department || "").toLowerCase() === normalizedDepartment;
 
@@ -724,11 +749,11 @@ async function validateNewEmployeeUniqueness(item) {
   const normalizedEmail = normalizeEmail(item.email);
   const normalizedPhone = normalizePhone(item.phone);
 
-  if (normalizedEmail && users.some((user) => normalizeEmail(user.email) === normalizedEmail)) {
+  if (normalizedEmail && users.some((user) => user.status !== "dismissed" && normalizeEmail(user.email) === normalizedEmail)) {
     errors.push("Сотрудник с такой почтой уже есть в базе");
   }
 
-  if (normalizedPhone && users.some((user) => normalizePhone(user.phone) === normalizedPhone)) {
+  if (normalizedPhone && users.some((user) => normalizePhone(user.phone) === normalizedPhone && !(user.status === "dismissed" && normalizeEmail(user.email) === normalizedEmail))) {
     errors.push("Сотрудник с таким телефоном уже есть в базе");
   }
 
@@ -748,7 +773,7 @@ async function validateNewEmployeeUniqueness(item) {
 }
 
 async function resolveActiveEmployee(item) {
-  const users = await storage.listUsers();
+  const users = await storage.listUsers({ includeDismissed: true });
   const query = normalizeText(item.employeeName || item.fullName);
   const email = normalizeEmail(item.employeeEmail || item.email);
   const matchesQuery = (user) => {
@@ -778,8 +803,8 @@ async function resolveActiveEmployee(item) {
   };
 
   if (item.employeeId) {
-    const employee = await storage.findActiveUserById(item.employeeId);
-    if (!employee) return { errors: ["Сотрудник не найден в базе или уже отключен"] };
+    const employee = await storage.findUserById(item.employeeId);
+    if (!employee) return { errors: ["Сотрудник не найден в базе"] };
     const identifierErrors = validateProvidedIdentifiers(employee);
     return identifierErrors.length ? { errors: identifierErrors } : { employee };
   }
@@ -815,6 +840,8 @@ function applyEmployeeSnapshot(item, employee) {
   item.manager = employee.manager;
   item.currentAccessLevel = employee.accessLevel || "";
   item.currentSystems = employee.systems || [];
+  item.employeePreviouslyDismissed = employee.status === "dismissed";
+  item.employeeVersion = employee.updatedAt;
 }
 
 function validateRequest(item) {
@@ -838,11 +865,11 @@ function validateRequest(item) {
     errors.push("Укажите телефон в полном формате +38 (0XX) XXX-XX-XX");
   }
 
-  if (item.startDate && Number.isNaN(Date.parse(item.startDate))) {
+  if (item.startDate && !validDate(item.startDate)) {
     errors.push("Укажите корректную дату начала работы");
   }
 
-  if (item.terminationDate && Number.isNaN(Date.parse(item.terminationDate))) {
+  if (item.terminationDate && !validDate(item.terminationDate)) {
     errors.push("Укажите корректную дату увольнения");
   }
 
@@ -850,6 +877,13 @@ function validateRequest(item) {
 }
 
 async function createRequest(payload, source = "web") {
+  return storage.withTransaction(async () => {
+    await storage.lockBusinessData();
+    return createValidatedRequest(payload, source);
+  });
+}
+
+async function createValidatedRequest(payload, source = "web") {
   const normalized = normalizeRequest(payload, source);
   if (normalized.requestType === "offboarding") {
     const { employee, errors } = await resolveActiveEmployee(normalized);
@@ -881,6 +915,15 @@ async function createRequest(payload, source = "web") {
   }
 
   const errors = validateRequest(normalized);
+  const currentDictionaries = await storage.listDictionaries();
+  if (normalized.requestType === "onboarding") {
+    const returning = normalized.email ? await storage.findUserByEmail(normalized.email) : null;
+    normalized.employeePreviouslyDismissed = returning?.status === "dismissed";
+    errors.push(...referenceErrors(normalized, currentDictionaries, returning?.status === "dismissed" ? returning : {}));
+    if (!manager) errors.push("Для выбранного отдела и бизнес-юнита не назначен действующий руководитель");
+  } else if (normalized.requestedAccessLevel && !(currentDictionaries.accessLevels || []).some((entry) => entry.value === normalized.requestedAccessLevel && entry.status !== "archived")) {
+    errors.push("Выбран недоступный уровень доступа");
+  }
   errors.push(...(await validateNewEmployeeUniqueness(normalized)));
   if (normalized.requestType === "onboarding") {
     const positionError = await validatePositionForDepartment(normalized);
@@ -906,12 +949,31 @@ async function createRequest(payload, source = "web") {
   };
 
   await storage.createRequest(item);
+  await storage.enqueueNotification(item.id);
   return { item };
 }
 
 function notifyRequest(item) {
-  notifyManagerForApproval(item).catch(() => console.error("Telegram approval notification failed"));
-  notifyAdmin(item).catch(() => console.error("Telegram admin notification failed"));
+  if (TELEGRAM_BOT_TOKEN) deliverNotifications().catch(() => console.error("Notification queue unavailable"));
+}
+
+let notificationWorkerBusy = false;
+async function deliverNotifications() {
+  if (!TELEGRAM_BOT_TOKEN || notificationWorkerBusy) return;
+  notificationWorkerBusy = true;
+  try {
+    await storage.withTransaction(async () => {
+      const job = await storage.nextNotification();
+      if (!job) return;
+      const item = await storage.findRequestById(job.request_id);
+      let error = "";
+      try {
+        if (!job.manager_sent) { await notifyManagerForApproval(item); job.manager_sent = true; }
+        if (!job.admin_sent) { await notifyAdmin(item); job.admin_sent = true; }
+      } catch { error = "delivery failed"; }
+      await storage.updateNotification(job, error);
+    });
+  } finally { notificationWorkerBusy = false; }
 }
 
 async function listDictionariesWithManagers(options = {}) {
@@ -1060,6 +1122,8 @@ async function handleApprovalCallback(callbackQuery) {
   const approverUserId = String(callbackQuery.from?.id || "");
   const currentManager = (await storage.listUsers()).find((user) => user.id === request.managerEmployeeId);
   if (!request.managerTelegramUserId || !currentManager?.isDepartmentManager ||
+      currentManager.department !== request.department ||
+      !(currentManager.managedSubdivisions?.length ? currentManager.managedSubdivisions : [currentManager.subdivision]).includes(request.subdivision) ||
       currentManager.telegramUserId !== approverUserId ||
       approverUserId !== String(request.managerTelegramUserId) ||
       approverChatId !== String(request.managerTelegramChatId)) {
@@ -1081,7 +1145,10 @@ async function handleApprovalCallback(callbackQuery) {
   const now = new Date().toISOString();
   const statusLabel = status === "approved" ? "согласована" : "отклонена";
   const updated = await storage.withTransaction(async () => {
+    await storage.lockBusinessData();
     const locked = await storage.findRequestById(request.id, { forUpdate: true });
+    const stillAssigned = (await storage.listUsers()).find((user) => user.id === request.managerEmployeeId);
+    if (!stillAssigned?.isDepartmentManager || stillAssigned.telegramUserId !== approverUserId || stillAssigned.department !== request.department || !(stillAssigned.managedSubdivisions?.length ? stillAssigned.managedSubdivisions : [stillAssigned.subdivision]).includes(request.subdivision)) return null;
     if (!locked || validateStatusTransition(locked.status, status)) return null;
     const result = await storage.updateRequestStatus(request.id, status, `${statusLabel} руководителем ${request.manager || ""}`.trim(), now);
     await storage.writeAuditEvent({ actor: `telegram:${approverUserId}`, action: `request.${status}`, entity: request.id });
@@ -1138,6 +1205,8 @@ function parseTelegramRequest(text) {
       "почта сотрудника": "employeeEmail",
       "телефон": "phone",
       "отдел": "department",
+      "бизнес-юнит": "subdivision",
+      "бизнес юнит": "subdivision",
       "должность": "position",
       "руководитель": "manager",
       "дата": "startDate",
@@ -1146,6 +1215,10 @@ function parseTelegramRequest(text) {
       "отключить": "disableTime",
       "передать": "handoverTo",
       "доступ": "accessLevel",
+      "новый доступ": "requestedAccessLevel",
+      "добавить системы": "systemsToAdd",
+      "убрать системы": "systemsToRemove",
+      "итоговые системы": "requestedSystems",
       "системы": "systems",
       "действия": "offboardingActions",
       "комментарий": "comment"
@@ -1161,6 +1234,10 @@ function parseTelegramRequest(text) {
         : value.includes("увол") || value.includes("отключ")
           ? "offboarding"
           : "onboarding";
+  }
+  if (payload.requestType === "permissions") {
+    if (!payload.requestedAccessLevel && payload.accessLevel) payload.requestedAccessLevel = payload.accessLevel;
+    if (!Object.hasOwn(payload, "requestedSystems") && Object.hasOwn(payload, "systems")) payload.requestedSystems = payload.systems;
   }
 
   return payload;
@@ -1257,6 +1334,82 @@ async function serveStatic(req, res, pathname) {
   }
 }
 
+async function completeExternalRequest(requestId, report, actor, verification, expectedStatus) {
+  return storage.withTransaction(async () => {
+    await storage.lockBusinessData();
+    const existing = await storage.findRequestById(requestId, { forUpdate: true });
+    if (!existing) throw httpError(404, "Заявка не найдена");
+    if (existing.status === "done") return { item: existing, effects: [] };
+    if (verification !== "powershell-agent" && await storage.hasActiveAdJob(requestId)) throw httpError(409, "Задание AD уже выдано агенту. Дождитесь отчёта, чтобы избежать конфликтующих изменений");
+    if (expectedStatus && expectedStatus !== existing.status) throw httpError(409, "Заявка уже изменена");
+    const transition = validateStatusTransition(existing.status, "done");
+    if (transition) throw httpError(422, transition);
+    const error = completionError(existing, report);
+    if (error) throw httpError(422, error);
+    let employeeId = existing.employeeId || "";
+    const employee = employeeId ? await storage.findUserById(employeeId, { forUpdate: true }) : null;
+    if (employee && existing.employeeVersion && employee.updatedAt !== existing.employeeVersion) throw httpError(409, "Данные сотрудника изменились после создания заявки. Требуется актуальная заявка или сверка выполнения");
+    if (existing.requestType === "onboarding") {
+      const errors = referenceErrors(existing, await storage.listDictionaries());
+      if (errors.length) throw httpError(409, errors.join(". "));
+    }
+    if (existing.requestType === "permissions") {
+      const errors = referenceErrors({ requestedAccessLevel: existing.requestedAccessLevel }, await storage.listDictionaries());
+      errors.push(...await validateSystemsForSubdivision({ ...existing, subdivision: employee?.subdivision }));
+      if (errors.length) throw httpError(409, errors.join(". "));
+    }
+    const executionReport = {
+      summary: report.summary.trim(), reference: report.reference.trim(), system: "AD", verification, actor,
+      at: new Date().toISOString(), effectApplied: verification === "powershell-agent" ? report.changed === true : !(existing.requestType === "offboarding" && employee?.status === "dismissed")
+    };
+    const item = await storage.updateRequestStatus(existing.id, "done", "Внешнее выполнение подтверждено отчётом", executionReport.at);
+    const effects = await applyCompletedRequestEffects(item);
+    if (!employeeId && existing.email) employeeId = (await storage.findUserByEmail(existing.email))?.id || "";
+    await storage.saveExecution(item.id, executionReport, employeeId);
+    item.executionReport = executionReport;
+    item.effectEmployeeId = employeeId;
+    await storage.writeAuditEvent({ actor, action: "request.done", entity: item.id, details: { verification, reference: executionReport.reference } });
+    return { item, effects };
+  });
+}
+
+async function handleAdAgent(req, res, pathname) {
+  if (!agentAuthorized(req.headers.authorization, AD_AGENT_TOKEN)) throw httpError(401, "Требуется ключ AD-агента");
+  if (req.method !== "POST") throw httpError(405, "Только POST");
+  if (pathname === "/api/integrations/ad/claim") {
+    const result = await storage.withTransaction(async () => {
+      await storage.lockBusinessData();
+      const token = crypto.randomBytes(32).toString("hex");
+      const job = await storage.claimAdJob(token);
+      if (!job) return null;
+      const item = await storage.findRequestById(job.request_id);
+      if (!item || item.status !== "approved") { await storage.finishAdJob(job.id, false, { summary: "Заявка больше не согласована" }); return null; }
+      return { id: job.id, requestId: item.id, claimToken: token, ...agentPayload(item) };
+    });
+    sendJson(res, 200, { job: result });
+    return;
+  }
+  const match = pathname.match(/^\/api\/integrations\/ad\/jobs\/([^/]+)\/result$/);
+  if (!match) throw httpError(404, "Маршрут агента не найден");
+  const payload = await readBody(req);
+  const result = await storage.withTransaction(async () => {
+    await storage.lockBusinessData();
+    const job = await storage.findAdJob(match[1]);
+    if (!job || !safeEqual(job.claim_token, payload.claimToken || "")) throw httpError(403, "Неверное назначение задания");
+    if (["succeeded", "failed"].includes(job.status)) return { status: job.status };
+    if (payload.success !== true) {
+      const summary = String(payload.summary || "Ошибка AD").slice(0, 5000);
+      await storage.finishAdJob(job.id, false, { summary });
+      await storage.writeAuditEvent({ actor: "ad-agent", action: "ad.failed", entity: job.request_id });
+      return { status: "failed" };
+    }
+    await completeExternalRequest(job.request_id, { summary: payload.summary, reference: payload.reference, changed: payload.changed }, "ad-agent", "powershell-agent", "approved");
+    await storage.finishAdJob(job.id, true, { summary: payload.summary, reference: payload.reference });
+    return { status: "succeeded" };
+  });
+  sendJson(res, 200, result);
+}
+
 async function handleApi(req, res, pathname) {
   if (req.method === "GET" && pathname === "/api/health") {
     await storage.health();
@@ -1282,7 +1435,7 @@ async function handleApi(req, res, pathname) {
     }
     const payload = await readBody(req);
     const username = String(payload.username || "").trim();
-    if (!accountLoginLimiter.take(`${requestIp(req)}:${username.toLowerCase()}`)) throw httpError(429, "Слишком много попыток входа. Повторите позже");
+    if (!accountLoginLimiter.take(username.toLowerCase())) throw httpError(429, "Слишком много попыток входа. Повторите позже");
     if (typeof payload.password !== "string" || payload.password.length > PASSWORD_MAX_LENGTH || username.length > 64) {
       throw httpError(401, "Неверный логин или пароль");
     }
@@ -1294,6 +1447,10 @@ async function handleApi(req, res, pathname) {
       const verified = await verifyPassword(payload.password, portalUser?.passwordSalt || "portal-dummy-salt", portalUser?.passwordHash || "00".repeat(64));
       if (portalUser && verified) {
         authenticatedUser = portalUser;
+        if (!portalUser.passwordHash.startsWith("scrypt-v2$")) {
+          const credentials = await hashPassword(payload.password);
+          authenticatedUser = await storage.upgradePortalPassword(portalUser.id, credentials);
+        }
       }
     }
     if (!authenticatedUser) {
@@ -1301,7 +1458,7 @@ async function handleApi(req, res, pathname) {
       sendJson(res, 401, { error: "Неверный логин или пароль" });
       return;
     }
-    accountLoginLimiter.entries.delete(`${requestIp(req)}:${username.toLowerCase()}`);
+    accountLoginLimiter.entries.delete(username.toLowerCase());
     for (const [id, session] of sessions) {
       if (Date.now() - session.createdAt >= SESSION_MAX_AGE_MS) sessions.delete(id);
     }
@@ -1473,7 +1630,11 @@ async function handleApi(req, res, pathname) {
       return;
     }
 
-    await auditMutation(req, "dictionary.created", item.id, () => storage.createDictionaryItem(item));
+    await auditMutation(req, "dictionary.created", item.id, async () => {
+      const errors = validateDictionaryItem(item, await storage.listDictionaryItems({ includeArchived: true }));
+      if (errors.length) throw httpError(422, errors.join(". "));
+      return storage.createDictionaryItem(item);
+    });
     sendJson(res, 201, { item });
     return;
   }
@@ -1500,7 +1661,21 @@ async function handleApi(req, res, pathname) {
       return;
     }
 
-    await auditMutation(req, "dictionary.updated", item.id, () => storage.updateDictionaryItem(item.id, item));
+    await auditMutation(req, "dictionary.updated", item.id, async () => {
+      const currentItems = await storage.listDictionaryItems({ includeArchived: true });
+      const current = currentItems.find((entry) => entry.id === item.id);
+      assertVersion(payload, current);
+      if (item.type !== current.type) throw httpError(422, "Нельзя менять тип элемента справочника");
+      if (item.value !== current.value) {
+        if (currentItems.some((entry) => entry.id !== item.id && entry.type === item.type && entry.value === current.value)) throw httpError(422, "Неоднозначное название: переименование невозможно без разделения связей по идентификаторам");
+        const fields = { departments: ["department"], subdivisions: ["subdivision"], positions: ["position"], accessLevels: ["accessLevel", "requestedAccessLevel"], systems: ["systems", "currentSystems", "systemsToAdd", "systemsToRemove"] }[item.type] || [];
+        const pending = (await storage.listRequests()).some((request) => !["done", "rejected"].includes(request.status) && fields.some((field) => Array.isArray(request[field]) ? request[field].includes(current.value) : request[field] === current.value));
+        if (pending) throw httpError(409, "Сначала завершите открытые заявки, использующие это значение; их снимок данных нельзя менять задним числом");
+      }
+      const errors = validateDictionaryItem(item, currentItems, item.id);
+      if (errors.length) throw httpError(422, errors.join(". "));
+      return storage.updateDictionaryItem(item.id, item);
+    });
     sendJson(res, 200, { item });
     return;
   }
@@ -1523,7 +1698,11 @@ async function handleApi(req, res, pathname) {
       return;
     }
 
-    await auditMutation(req, "employee.created", user.id, () => storage.createUser(user));
+    await auditMutation(req, "employee.created", user.id, async () => {
+      const errors = [...validateUser(user, await storage.listUsers({ includeDismissed: true })), ...await validateEmployeeReferences(user)];
+      if (errors.length) throw httpError(422, errors.join(". "));
+      return storage.createUser(user);
+    });
     sendJson(res, 201, { user });
     return;
   }
@@ -1546,7 +1725,14 @@ async function handleApi(req, res, pathname) {
       return;
     }
 
-    await auditMutation(req, "employee.updated", user.id, () => storage.updateUser(user.id, user));
+    await auditMutation(req, "employee.updated", user.id, async () => {
+      const current = await storage.findUserById(user.id, { forUpdate: true });
+      assertVersion(payload, current);
+      if (await storage.employeeHasActiveAdJob(user.id, current.email)) throw httpError(409, "Карточка занята выполняющейся операцией AD");
+      const errors = [...validateUser(user, await storage.listUsers({ includeDismissed: true }), user.id, current), ...await validateEmployeeReferences(user, current)];
+      if (errors.length) throw httpError(422, errors.join(". "));
+      return storage.updateUser(user.id, user);
+    });
     sendJson(res, 200, { user });
     return;
   }
@@ -1555,6 +1741,44 @@ async function handleApi(req, res, pathname) {
     if (!requirePortalUser(req, res)) return;
     const requests = await storage.listRequests();
     sendJson(res, 200, { requests });
+    return;
+  }
+
+  const cancelExecution = pathname.match(/^\/api\/requests\/([^/]+)\/execution\/cancel$/);
+  if (cancelExecution && req.method === "POST") {
+    if (!requireAdministrator(req, res)) return;
+    await storage.withTransaction(async () => {
+      await storage.lockBusinessData();
+      if (!await storage.cancelQueuedAdJob(cancelExecution[1])) throw httpError(409, "Можно отменить только задание, ещё не выданное агенту");
+      await storage.writeAuditEvent({ actor: req.session.username, action: "ad.cancelled", entity: cancelExecution[1] });
+    });
+    sendJson(res, 200, { ok: true });
+    return;
+  }
+
+  const executeMatch = pathname.match(/^\/api\/requests\/([^/]+)\/execute$/);
+  if (executeMatch && req.method === "POST") {
+    if (!requireAdministrator(req, res)) return;
+    if (!AD_AGENT_TOKEN || AD_AGENT_TOKEN.length < 32) throw httpError(503, "AD-агент не настроен");
+    const result = await storage.withTransaction(async () => {
+      await storage.lockBusinessData();
+      const item = await storage.findRequestById(executeMatch[1], { forUpdate: true });
+      if (!item || item.status !== "approved") throw httpError(422, "Сначала согласуйте заявку");
+      if (!["onboarding", "offboarding"].includes(item.requestType)) throw httpError(422, "Агент поддерживает создание и удаление. Изменение групп пока выполняется вручную с отчётом");
+      const error = completionError(item, { summary: "Проверка доступности выполнения", reference: "preflight" });
+      if (error) throw httpError(422, error);
+      if (item.employeeId && item.employeeVersion && (await storage.findUserById(item.employeeId))?.updatedAt !== item.employeeVersion) throw httpError(409, "Данные сотрудника изменились. Создайте актуальную заявку");
+      if (item.requestType === "onboarding") {
+        const employee = await storage.findUserByEmail(item.email);
+        if (employee?.status === "active") throw httpError(409, "Сотрудник уже активен");
+        const errors = referenceErrors(item, await storage.listDictionaries());
+        if (errors.length) throw httpError(409, errors.join(". "));
+      }
+      const job = await storage.createAdJob(crypto.randomUUID(), item.id);
+      await storage.writeAuditEvent({ actor: req.session.username, action: "ad.queued", entity: item.id });
+      return job;
+    });
+    sendJson(res, 202, { job: result });
     return;
   }
 
@@ -1567,12 +1791,19 @@ async function handleApi(req, res, pathname) {
       sendJson(res, 422, { error: "Некорректный статус" });
       return;
     }
+    if (payload.status === "done") {
+      const result = await completeExternalRequest(statusMatch[1], payload.executionReport, `${req.session.userId}:${req.session.username}`, "administrator-attestation", payload.expectedStatus);
+      sendJson(res, 200, result);
+      return;
+    }
 
     const { item, effects } = await storage.withTransaction(async () => {
+      await storage.lockBusinessData();
       const existing = await storage.findRequestById(statusMatch[1], { forUpdate: true });
       if (!existing) throw httpError(404, "Заявка не найдена");
       if (payload.expectedStatus && payload.expectedStatus !== existing.status) throw httpError(409, "Заявка уже изменена. Обновите список");
       if (existing.status === payload.status) return { item: existing, effects: [] };
+      if (await storage.hasActiveAdJob(existing.id)) throw httpError(409, "Статус нельзя менять, пока выполняется задание AD");
       const transitionError = validateStatusTransition(existing.status, payload.status);
       if (transitionError) throw httpError(422, transitionError);
       const item = await storage.updateRequestStatus(existing.id, payload.status, String(payload.note || "").trim(), new Date().toISOString());
@@ -1612,6 +1843,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith("/api/")) {
       res.setHeader("Cache-Control", "no-store");
       if (!apiLimiter.take(requestIp(req))) throw httpError(429, "Слишком много запросов");
+      if (url.pathname.startsWith("/api/integrations/ad/")) { await handleAdAgent(req, res, url.pathname); return; }
       req.session = await getSession(req);
       if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
         if (!sameOrigin(req)) throw httpError(403, "Запрос с другого сайта запрещён");
@@ -1666,6 +1898,7 @@ storage.init()
       console.log(`Admin login: ${ADMIN_USER}`);
     });
     startTelegramPolling();
+    if (TELEGRAM_BOT_TOKEN) setInterval(() => deliverNotifications().catch(() => console.error("Notification queue unavailable")), 10000).unref();
   })
   .catch((error) => {
     if (error.code === "ECONNREFUSED" || error.errors) {

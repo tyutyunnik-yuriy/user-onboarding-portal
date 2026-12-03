@@ -11,6 +11,7 @@ const password = `Security-${suffix}-password`;
 let assertions = 0;
 
 async function request(path, session = {}, method = "GET", body, headers = {}) {
+  if (body && typeof body === "object" && body.status === "done") body.executionReport = { summary: "Security regression external operation verified", reference: "test-security" };
   const response = await fetch(`${baseUrl}${path}`, {
     method,
     headers: { "Content-Type": "application/json", ...(session.cookie ? { Cookie: session.cookie, "X-CSRF-Token": session.csrfToken } : {}), ...headers },
